@@ -44,7 +44,7 @@ metafile = true
 
 [[files]]
 file = "mods/flashback.pw.toml"
-hash = "34a7b3bd30d26c585638537c7a84281fce92b7e4054f1e76978a000895f97a5a"
+hash = "7bc4a20e3226b25b129a68170f43f75bd51b7bfe54e6fc0ac2254638b681eb10"
 hash-format = "sha256"
 metafile = true
 
