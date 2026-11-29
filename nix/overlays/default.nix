@@ -1,6 +1,7 @@
 let
   overlayPaths = [
     ./gamdl.nix
+    ./haskell-package-bounds.nix
     ./mdx-language-server.nix
     ./plannotator.nix
     ./ripcloc.nix
