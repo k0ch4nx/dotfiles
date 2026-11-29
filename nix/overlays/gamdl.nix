@@ -78,19 +78,19 @@ in
 {
   gamdl = pythonPackages.buildPythonApplication rec {
     pname = "gamdl";
-    version = "4.1.1";
+    version = "4.1.2";
     pyproject = true;
 
     src = prev.fetchPypi {
       inherit pname version;
-      hash = "sha256-CikLeeSsLmzNYHeV7Go0YwUiAAKnPTKNrEh2Oc79vus=";
+      hash = "sha256-cvyLfo/olXKuNfhGB6mnag+3P+m2U+0XTN+TudNW9OM=";
     };
 
     cargoRoot = "native";
     cargoDeps = prev.rustPlatform.fetchCargoVendor {
       inherit src;
       cargoRoot = "native";
-      hash = "sha256-NTbydena1dqNKKGPGCGeTRfJ9INvbAKHbpLdRTcM+NI=";
+      hash = "sha256-pdYhjCnqwX8A92TQM7rZmyX2KO2Hk1K8bes8U2tAv9M=";
     };
 
     nativeBuildInputs = with prev.rustPlatform; [

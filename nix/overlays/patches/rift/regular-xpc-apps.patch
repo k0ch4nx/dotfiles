@@ -1,15 +1,15 @@
 --- a/src/actor/app.rs
 +++ b/src/actor/app.rs
-@@ -11,7 +11,7 @@
+@@ -10,7 +10,7 @@
  use std::time::{Duration, Instant};
  
- use objc2::rc::Retained;
+ use objc2::rc::{Retained, autoreleasepool};
 -use objc2_app_kit::NSRunningApplication;
 +use objc2_app_kit::{NSApplicationActivationPolicy, NSRunningApplication};
  use objc2_application_services::AXError;
  use objc2_core_foundation::{CGPoint, CGRect, CGSize};
  use serde::{Deserialize, Serialize};
-@@ -2720,7 +2720,9 @@
+@@ -2546,7 +2546,9 @@
          info!(?pid, ?bundle_id, "Could not get ProcessInfo; exiting app thread");
          return;
      };
