@@ -1,7 +1,7 @@
 {
   "actions-preview.nvim": { "branch": "master", "commit": "0ac9c2aa3cfc8c885321c0862b50b6b1c3392405" },
-  "blink.cmp": { "branch": "main", "commit": "05fec02922375f9a1e43df377105ef2bcb644f35" },
-  "blink.lib": { "branch": "main", "commit": "fd9a48ebbe6ec30d5dfcc5b42c243941ccdca1aa" },
+  "blink.cmp": { "branch": "main", "commit": "775f04214f163b3f8e0f0e464b5b437a363485e4" },
+  "blink.lib": { "branch": "main", "commit": "5c8115d95a46aaaf5097fb375d9ef934de0da8d4" },
   "budoux.lua": { "branch": "main", "commit": "7f23658b127b9a74aae5b388fefcd997be30cbfc" },
   "codediff.nvim": { "branch": "main", "commit": "eee54e78e6f152a6eb03b090e95f7576c96a5ad9" },
   "conform.nvim": { "branch": "master", "commit": "016802de402556da54c36bd7359b441266b01cdd" },
@@ -26,7 +26,7 @@
   "nvim-colorizer.lua": { "branch": "master", "commit": "72a05f62c52241bc7441c820eb53946f92b2e6a4" },
   "nvim-dap": { "branch": "master", "commit": "cfa2d58f4537aca6ca83e2de1a0d9f1491121264" },
   "nvim-dap-disasm": { "branch": "master", "commit": "44c6eb0ec369962316b3d7c35d109be66666c6c1" },
-  "nvim-dap-view": { "branch": "main", "commit": "c11c375370e8e4da8baa23ec58d8f3a6bc0dce0a" },
+  "nvim-dap-view": { "branch": "main", "commit": "0a935cad699cd29eae1415ab561af9ef98f55631" },
   "nvim-lint": { "branch": "master", "commit": "6bf29b9dbdad60b38b489b23309c22ba6d4c915a" },
   "nvim-lspconfig": { "branch": "master", "commit": "76f4cafc49677a34dc8ad8142b773d78ab4a041e" },
   "nvim-notify": { "branch": "master", "commit": "8701bece920b38ea289b457f902e2ad184131a5d" },
