@@ -37,9 +37,7 @@
       eza
       fd
       fastfetch
-      (ffmpeg-full.overrideAttrs (_: {
-        doCheck = false;
-      }))
+      ffmpeg-full
       gamdl
       gh
       git-cliff
