@@ -17,8 +17,6 @@ in
       ./patches/rift/regular-xpc-apps.patch
     ];
 
-    doCheck = false;
-
     cargoDeps = prev.rustPlatform.fetchCargoVendor {
       inherit src;
       name = "rift-wm-${version}";
