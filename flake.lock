@@ -150,10 +150,10 @@
     "cc-templates": {
       "flake": false,
       "locked": {
-        "lastModified": 1795981791,
-        "narHash": "sha256-nN+EUrfHvCI2QsjjeXplqb3vTKvzCRWL9Q3iKPcWZus=",
+        "lastModified": 1796012469,
+        "narHash": "sha256-t5rFJlQdP98N0GMxyPBpYxC0OzlW7cqtSMTuMBB2Jic=",
         "ref": "refs/heads/main",
-        "rev": "c3dd98608331359f94d86063475f0dafbced13e7",
+        "rev": "0a0dadb81dcd0b27802f9695a9a80b2864066062",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/davila7/claude-code-templates.git"
@@ -366,10 +366,10 @@
     "google-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1795991744,
-        "narHash": "sha256-UZIpgpEdbs2GeSLu0YGD+Lg6DF+lFW2EMiAFlmQvwpI=",
+        "lastModified": 1796014177,
+        "narHash": "sha256-sx3wvbPxWfTUPG+txygaAoJRILAWVg4GV9qBTQ1FdyE=",
         "ref": "refs/heads/main",
-        "rev": "99c3005993ae7ce4aef0e59d8f9222b9801f8ec9",
+        "rev": "fd050d40b39995977e21ec979c4420acc6274636",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google/skills.git"
@@ -478,11 +478,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1795996127,
-        "narHash": "sha256-GN5wEHqcSClorAVaEnfP9DkHtZuEdMPieCsCbcGSryw=",
+        "lastModified": 1796023183,
+        "narHash": "sha256-ztHGYLB6srW8YYeEIFwNIkO5GxJb9gZnSoTh1c2t6d4=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "f73f867db988750e621b636ca9dd96270517a50a",
+        "rev": "e9bd83900ed60d13f70c85a69de5d7e39d2fe2bd",
         "type": "github"
       },
       "original": {
@@ -583,11 +583,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795866654,
-        "narHash": "sha256-GQaco7rqSvNRvle/ovUilH8+DOKHQCsgecY0SHQp0Ww=",
+        "lastModified": 1795959198,
+        "narHash": "sha256-HunDlGCH5bjca3BHwRWYAEysLtHazGhqteeKXWH04Pk=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "89db5ee865dba0736efc680a51a726e7fb4152d7",
+        "rev": "d9479961b0aad699cf4ab2f6b5b4d8751dabeaea",
         "type": "github"
       },
       "original": {
@@ -633,10 +633,10 @@
     "openclaw": {
       "flake": false,
       "locked": {
-        "lastModified": 1795996200,
-        "narHash": "sha256-l/Hfg+FeXmtQ+9bqD5+2L4anHPykLaf79E9Q9lNIhM4=",
+        "lastModified": 1796024214,
+        "narHash": "sha256-qGdesA0voUFt7k12pScWLICc+BhscgGbqoY9mUlG4fo=",
         "ref": "refs/heads/main",
-        "rev": "45736e37dadbda95cd105e0bda2faf92ac7f363f",
+        "rev": "6cfa46d87f9ebfd835f0f7ff31e884eb089b9137",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/openclaw/openclaw.git"
