@@ -4,12 +4,12 @@
     "language": "ja",
     "historian": {
         "opencode": {
-            "model": "opencode-go/hy4-flash-free"
+            "model": "opencode-go/beam-free"
         }
     },
     "dreamer": {
         "opencode": {
-            "model": "opencode-go/hy4-flash-free"
+            "model": "opencode-go/beam-free"
         }
     },
     "memory": {

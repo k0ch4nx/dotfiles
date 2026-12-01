@@ -16,7 +16,6 @@
 
   home = {
     stateVersion = "26.05";
-    enableNixpkgsReleaseCheck = false;
 
     file.".cache/zsh/.keep".text = "";
 
