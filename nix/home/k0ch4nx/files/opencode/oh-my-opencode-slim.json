@@ -11,22 +11,18 @@
             "orchestrator": {
                 "model": [
                     {
-                        "id": "openai/gpt-6.1-terra",
+                        "id": "openai/gpt-6-luna",
                         "variant": "medium"
                     },
                     {
-                        "id": "claude-agent/sonnet",
+                        "id": "claude-agent/haiku",
                         "variant": "medium"
-                    },
-                    {
-                        "id": "opencode-go/deepseek-v4.1-flash",
-                        "variant": "high"
                     }
                 ]
             },
             "explorer": {
                 "model": "opencode-go/deepseek-v4.1-flash",
-                "variant": "high"
+                "variant": "low"
             },
             "oracle": {
                 "model": [
@@ -35,12 +31,8 @@
                         "variant": "medium"
                     },
                     {
-                        "id": "claude-agent/sonnet",
+                        "id": "claude-agent/opus",
                         "variant": "medium"
-                    },
-                    {
-                        "id": "opencode-go/deepseek-v4.1-flash",
-                        "variant": "high"
                     }
                 ]
             },
@@ -53,17 +45,22 @@
                     {
                         "id": "openai/gpt-6.1-terra",
                         "variant": "medium"
-                    },
-                    {
-                        "id": "opencode-go/deepseek-v4.1-flash",
-                        "variant": "high"
                     }
                 ],
                 "variant": "medium"
             },
             "fixer": {
-                "model": "opencode-go/deepseek-v4.1-flash",
-                "variant": "high"
+                "model": [
+                    {
+                        "id": "openai/gpt-6.1-terra",
+                        "variant": "medium"
+                    },
+                    {
+                        "id": "claude-agent/sonnet",
+                        "variant": "medium"
+                    }
+                ],
+                "variant": "medium"
             }
         }
     }
