@@ -9,7 +9,7 @@
  use objc2_application_services::AXError;
  use objc2_core_foundation::{CGPoint, CGRect, CGSize};
  use serde::{Deserialize, Serialize};
-@@ -2546,7 +2546,9 @@
+@@ -2559,7 +2559,9 @@
          info!(?pid, ?bundle_id, "Could not get ProcessInfo; exiting app thread");
          return;
      };

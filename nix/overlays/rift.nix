@@ -1,12 +1,12 @@
 final: prev:
 let
-  version = "0.8.7";
+  version = "0.8.8";
 
   src = prev.fetchFromGitHub {
     owner = "acsandmann";
     repo = "rift";
     tag = "v${version}";
-    hash = "sha256-XHawtqDtlBPj+4kKgwx2IlxWzIeYzI2MZmRyY7kuVM0=";
+    hash = "sha256-yH/TLU0n+Ul7EaQabVqrx91eSWYW9VFZJFtbp3UzOy4=";
   };
 in
 {
@@ -20,7 +20,7 @@ in
     cargoDeps = prev.rustPlatform.fetchCargoVendor {
       inherit src;
       name = "rift-wm-${version}";
-      hash = "sha256-M3gAHJ8t923mq7FeJGDhTAEeGNwTw1z3m5I/y2kLIrQ=";
+      hash = "sha256-+Kw80bH2Mg5nYv9yd9L3j7mlRis2CrjGOFTkPhC7WJo=";
     };
   });
 }
