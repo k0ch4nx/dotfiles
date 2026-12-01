@@ -118,7 +118,6 @@ in
     ];
 
     doCheck = false;
-    doInstallCheck = false;
 
     meta = with prev.lib; {
       description = "Apple Music downloader";
