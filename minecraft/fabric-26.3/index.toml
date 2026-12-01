@@ -68,7 +68,7 @@ metafile = true
 
 [[files]]
 file = "mods/litematica.pw.toml"
-hash = "5f52a5a69d6ea21c65a9df879fb9b334ed2aaf3ddb50bf13c9e2a57cc079a50d"
+hash = "67a212c5c7b988744e1b107e037953e945f9629c90183bcaf0b32f0e1122bf2f"
 hash-format = "sha256"
 metafile = true
 
@@ -80,19 +80,19 @@ metafile = true
 
 [[files]]
 file = "mods/malilib.pw.toml"
-hash = "aa19aaf146fb03f895583147e1906b950c9acc2c31a16110d3764401a65a79e1"
+hash = "4bc1401ec00b426192f914b07ffacef5ea6c466da7c9a8520aa9820cc5a517db"
 hash-format = "sha256"
 metafile = true
 
 [[files]]
 file = "mods/minihud.pw.toml"
-hash = "3cc0adb13783202ba6b53fdfc3a0dfed4b9d0e95c9c186a4796b3530c2d83c13"
+hash = "87fd5535ecca439986738ba91249b94d7a264a28753c5af75ca384f26c4526f8"
 hash-format = "sha256"
 metafile = true
 
 [[files]]
 file = "mods/modmenu.pw.toml"
-hash = "3feb5af047a7aabdcbae76e59f0c6603c61ef093d19c44f6d3ad76b48272a6dc"
+hash = "72547d463aa30174e26606970fba857db91ff5704a169105efeaf09bb73f82c6"
 hash-format = "sha256"
 metafile = true
 
