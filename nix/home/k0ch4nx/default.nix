@@ -33,6 +33,7 @@
       cmake
       cocogitto
       dotnet-sdk_11
+      difit
       eza
       fd
       fastfetch
