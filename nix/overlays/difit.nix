@@ -31,7 +31,7 @@ in
       prev.makeBinaryWrapper
     ];
 
-    pnpmBuildScript = "build:cli";
+    pnpmBuildScript = "build";
 
     installPhase = ''
       runHook preInstall
