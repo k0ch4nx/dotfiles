@@ -145,10 +145,10 @@
     "cc-templates": {
       "flake": false,
       "locked": {
-        "lastModified": 1796323329,
-        "narHash": "sha256-azJPq1jM/kLXLym020gO//94qmo5flbq+VyLNriIijE=",
+        "lastModified": 1796356503,
+        "narHash": "sha256-iQKZY1cqFb6wlBnG+d0CGsVE6X+csDRULc27qEBH5+4=",
         "ref": "refs/heads/main",
-        "rev": "592c28d43df53b9878db5243b85b35f5dce44b82",
+        "rev": "b3f7377ed6802ba4c944b577562b3a8beb4cb8b0",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/davila7/claude-code-templates.git"
@@ -361,10 +361,10 @@
     "google-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1796324985,
-        "narHash": "sha256-2GQbua0hem4wvsx6Qo67x48fYODF2/Jt4StS4TwXs1U=",
+        "lastModified": 1796369592,
+        "narHash": "sha256-hAyCM5rD2wFywif9Frm94vafutys7cljxCaGrsd4ugU=",
         "ref": "refs/heads/main",
-        "rev": "070438eb823484675d5a01b82fe2f5f7c042dd2a",
+        "rev": "3c09867ca43269d298086e14631086d26c729353",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google/skills.git"
@@ -543,11 +543,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796344176,
-        "narHash": "sha256-MXWw3JZVsum3c7Rc0t8hLNSJAYc/suKq4xQ64QclpfU=",
+        "lastModified": 1796352728,
+        "narHash": "sha256-WCJhx2FSyKfD6WUafVV0uQdMSzxHh6deihCY1P5zvRg=",
         "owner": "nix-darwin",
         "repo": "nix-darwin",
-        "rev": "3e707d0134fda13204074c6b7a2079c621d3c71a",
+        "rev": "577bc862f3874459327c8b4cdf40c276c7e3f496",
         "type": "github"
       },
       "original": {
@@ -627,10 +627,10 @@
     "openclaw": {
       "flake": false,
       "locked": {
-        "lastModified": 1796350031,
-        "narHash": "sha256-HDMfgKX1U8KB8ZOrkQymV5e/DpK/VAfyVMiwz9sIM6Y=",
+        "lastModified": 1796370107,
+        "narHash": "sha256-5W2Y/B7pyKFAo4uVND0/lnA9FDe/XnDcBxh0ic9MMBw=",
         "ref": "refs/heads/main",
-        "rev": "266b38ceb7dd555a7a94226cc3d0a33032da04e9",
+        "rev": "408ea944c30d87194873de0e2fce94ddf2c7f404",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/openclaw/openclaw.git"
