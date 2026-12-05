@@ -102,13 +102,23 @@ function main() (
             return 1
         fi
     else
+        # shellcheck source=scripts/lib/dotfiles-flake.sh
+        source "${DOTFILES_DIR}/scripts/lib/dotfiles-flake.sh"
+
+        # An explicit NIX_CACHE_TARGET must be a Git flake reference, so a
+        # `path:` or bare path cannot copy a whole directory into the store.
         local target="${NIX_CACHE_TARGET:-}"
-        if [[ -z "${target}" ]]; then
+        if [[ -n "${target}" ]]; then
+            dotfiles_check_flake_target "${target}" || return 1
+        else
+            local flake
+            flake="$(dotfiles_flake_ref)"
+
             if [[ "$(uname -s)" == 'Darwin' ]]; then
-                target='path:.#configurationBuilds.macbook-pro.system'
+                target="${flake}#configurationBuilds.macbook-pro.system"
             elif [[ -r /proc/sys/kernel/osrelease ]] &&
                 grep -qi microsoft /proc/sys/kernel/osrelease; then
-                target='path:.#configurationBuilds.ubuntu-wsl.home'
+                target="${flake}#configurationBuilds.ubuntu-wsl.home"
             else
                 printf 'Unsupported local platform for cache-push.\n' >&2
                 return 1
@@ -141,11 +151,12 @@ function main() (
         [[ -x "${root_nix}" ]] || return 1
 
         # The caller can read the closure list; only Nix store access requires root.
+        # sudo drops NIX_CONFIG, so nix-command is enabled explicitly.
         # shellcheck disable=SC2024
         AWS_ACCESS_KEY_ID="${access_key_id}" \
             AWS_SECRET_ACCESS_KEY="${secret_access_key}" \
             sudo -H --preserve-env=AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY \
-            "${root_nix}" copy \
+            "${root_nix}" --extra-experimental-features nix-command copy \
             --option narinfo-cache-positive-ttl 0 \
             --to "${cache}" \
             --stdin <"${closure_file}"

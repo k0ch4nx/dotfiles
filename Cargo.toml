@@ -1,0 +1,11 @@
+[package]
+name = "bootstrap"
+version = "0.1.0"
+edition = "2024"
+description = "Select and run the dotfiles bootstrap steps"
+publish = false
+
+[dependencies]
+
+[profile.release]
+strip = true

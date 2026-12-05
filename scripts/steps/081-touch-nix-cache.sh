@@ -123,13 +123,23 @@ function touch_cache() (
             return 1
         fi
     else
+        # shellcheck source=scripts/lib/dotfiles-flake.sh
+        source "${DOTFILES_DIR}/scripts/lib/dotfiles-flake.sh"
+
+        # An explicit NIX_CACHE_TARGET must be a Git flake reference, so a
+        # `path:` or bare path cannot copy a whole directory into the store.
         local target="${NIX_CACHE_TARGET:-}"
-        if [[ -z "${target}" ]]; then
+        if [[ -n "${target}" ]]; then
+            dotfiles_check_flake_target "${target}" || return 1
+        else
+            local flake
+            flake="$(dotfiles_flake_ref)"
+
             if [[ "$(uname -s)" == 'Darwin' ]]; then
-                target='path:.#configurationBuilds.macbook-pro.system'
+                target="${flake}#configurationBuilds.macbook-pro.system"
             elif [[ -r /proc/sys/kernel/osrelease ]] &&
                 grep -qi microsoft /proc/sys/kernel/osrelease; then
-                target='path:.#configurationBuilds.ubuntu-wsl.home'
+                target="${flake}#configurationBuilds.ubuntu-wsl.home"
             else
                 printf 'Unsupported local platform for cache-touch.\n' >&2
                 return 1

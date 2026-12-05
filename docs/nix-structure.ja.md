@@ -25,6 +25,33 @@
 - Blueprintは評価時のdirectory-to-output mappingを担当する。
 - `outputs.nix`が自動発見できないcache bootstrapとconfiguration buildを追加する。
 
+## bootstrap
+
+- `scripts/bootstrap.sh`を初回と2回目以降の共通の入口にする。
+- 入口がNixの導入とcheckoutの取得を行い、既存のNixとcheckoutは再取得しない。
+- 入口は`nix-command`と`flakes`を有効にする。新規導入時は`NIX_EXTRA_CONF`で`/etc/nix/nix.conf`に書き込む。
+- Linuxでは、x86_64のWSL上でsystemdが動くUbuntuでなければ、Nixの導入より前に停止する。
+- ファイルから実行した場合は、そのスクリプトを含むcheckoutを使う。既存のcheckoutがあれば、その`010-install-nix.sh`を使う。
+- Nixの導入前はGitを使えないことがある。そのため、ローカルの`010-install-nix.sh`はファイルの有無だけで判断して`source`する。このcheckoutを、入口のスクリプトと同じだけ信頼する。
+- Nixの導入後、nixpkgsの`git rev-parse --show-toplevel`でcheckoutのrootを確かめる。この確認は、先に実行した`010-install-nix.sh`を保証しない。
+- 既存のcheckoutは自動で更新しない。`nix/bootstrap`がない古いcheckoutでは、更新を促して停止する。
+- `--dry-run`や選択の取り消しでも、ツールの起動前にNixの導入、checkoutの取得、ツールのビルドが起こりうる。
+- rootの`Cargo.toml`と`src/`をRust製bootstrapツールにする。
+- `nix/bootstrap/package.nix`がツールのビルドを定義する。許可リストのファイルだけをNix storeへコピーする。
+- `src/`にモジュールを追加したら、`nix/bootstrap/package.nix`の`sourceFiles`も更新する。
+- 入口は`nix build --file nix/bootstrap`でツールをビルドする。flakeを評価せず、`flake.lock`のnixpkgsを使う。checkout全体をNix storeへコピーせず、R2の認証前でもビルドできる。
+- Blueprintが`nix/packages/bootstrap.nix`を`packages.<system>.bootstrap`として公開する。
+- ツールがホスト、ユーザー、ステップを対話的に選ぶ。`--non-interactive`とオプションで選択を非対話にする。ステップ自体はsudoのパスワードやYubiKeyの操作を求めることがある。
+- ツールは依存するステップが欠けた選択と、実行中のプラットフォームやユーザーに合わないホストを拒否する。
+- ツールは選んだ`scripts/steps/*.sh`を1つのBashプロセスで順に`source`し、ステップ間の変数を引き継ぐ。
+- 070の後、ツールは有効化した世代のパッケージディレクトリを`PATH`の先頭に加える。後続のステップが同じ実行の中で`nvim`や`rustup`を使える。macOSではsystemの`etc/profiles/per-user/<user>/bin`と`sw/bin`、WSLではHome Managerの`home-path/bin`を使う。シェルの初期化ファイルは読まない。
+- 030と080がsudoで実行するrootの`nix`には`--extra-experimental-features nix-command`を渡す。sudoが`NIX_CONFIG`を引き継がないため。
+- 060、080、081は`scripts/lib/dotfiles-flake.sh`の`git+file://`参照でflakeをビルドする。
+- CIの`--depth 1`のcheckoutでも評価できる。ただし、flakeで`self.revCount`を参照すると、shallow repositoryではNix 2.36が失敗する。参照を追加するときは`?shallow=1`を検討する。
+- Nix storeには、Gitが追跡するファイルだけを取り込む。未コミットの変更と`git add -N`したファイルは含め、未追跡、ignore対象、`.git`は含めない。
+- Gitのcheckoutやworktreeのrootでなければ失敗する。新しいファイルは`git add`か`git add -N`してから実行する。
+- 080と081は、`NIX_CACHE_TARGET`に`git+file://`、`git+https://`、`git+ssh://`、`github:`の参照だけを受け付ける。`path:`、`file:`、tarball、`nixpkgs`のようなregistry名、`.`のような裸のpathは、Nixを実行する前に拒否する。
+
 ## agenix
 
 - `flake.nix`と`nix/modules/flake-file.nix`でagenixのflake入力を配線する。

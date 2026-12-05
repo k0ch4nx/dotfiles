@@ -4,9 +4,15 @@ set -euo pipefail
 
 [[ "${BASH_SOURCE[0]}" == "$0" && "${GITHUB_ACTIONS:-}" != 'true' ]] && exit 1
 
+# shellcheck source=scripts/lib/dotfiles-flake.sh
+source "${DOTFILES_DIR}/scripts/lib/dotfiles-flake.sh"
+
 main() {
     [[ -n "${DOTFILES_DIR:-}" ]]
     [[ -n "${DOTFILES_HOST:-}" ]]
+
+    local flake
+    flake="$(dotfiles_flake_ref)"
 
     local cache_disable_file="${NIX_CACHE_DISABLE_FILE:-/tmp/dotfiles-disable-r2-cache}"
     local fallback_substituters=''
@@ -51,7 +57,7 @@ main() {
                     --no-link \
                     --no-update-lock-file \
                     --print-out-paths \
-                    "path:${DOTFILES_DIR}#configurationBuilds.${DOTFILES_HOST}.${output}"
+                    "${flake}#configurationBuilds.${DOTFILES_HOST}.${output}"
             )"
         else
             result="$(
@@ -61,7 +67,7 @@ main() {
                     --no-link \
                     --no-update-lock-file \
                     --print-out-paths \
-                    "path:${DOTFILES_DIR}#configurationBuilds.${DOTFILES_HOST}.${output}"
+                    "${flake}#configurationBuilds.${DOTFILES_HOST}.${output}"
             )"
         fi
 

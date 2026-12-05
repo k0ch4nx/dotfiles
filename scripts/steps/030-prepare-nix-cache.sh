@@ -90,6 +90,8 @@ function main() (
     unset ro_access_key_id ro_secret_access_key ro_values
     unset rw_access_key_id rw_secret_access_key rw_values
 
+    # sudo drops NIX_CONFIG, and a Nix installed without nix-command enabled
+    # in /etc/nix/nix.conf would reject the root `nix store` calls below.
     local root_nix='/nix/var/nix/profiles/default/bin/nix'
     [[ -x "${root_nix}" ]] || return 1
 
@@ -98,7 +100,7 @@ function main() (
     # read-only credential for normal substitution.
     if ! sudo -H env \
         "AWS_SHARED_CREDENTIALS_FILE=${rw_credentials}" \
-        "${root_nix}" store info \
+        "${root_nix}" --extra-experimental-features nix-command store info \
         --store "${cache_url}"; then
         if [[ "${GITHUB_ACTIONS:-}" == 'true' ]]; then
             touch "${cache_disable_file}"
@@ -124,7 +126,7 @@ function main() (
 
     if ! sudo -H env \
         "AWS_SHARED_CREDENTIALS_FILE=${credentials}" \
-        "${root_nix}" store info \
+        "${root_nix}" --extra-experimental-features nix-command store info \
         --store "${cache_url}"; then
         if [[ "${GITHUB_ACTIONS:-}" == 'true' ]]; then
             touch "${cache_disable_file}"
