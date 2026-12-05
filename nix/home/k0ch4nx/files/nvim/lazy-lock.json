@@ -25,7 +25,7 @@
   "nvim-cokeline": { "branch": "main", "commit": "854849e6b853a6ee1f17d62c80ae37435cfb0a3e" },
   "nvim-colorizer.lua": { "branch": "master", "commit": "72a05f62c52241bc7441c820eb53946f92b2e6a4" },
   "nvim-dap": { "branch": "master", "commit": "cfa2d58f4537aca6ca83e2de1a0d9f1491121264" },
-  "nvim-dap-disasm": { "branch": "master", "commit": "44c6eb0ec369962316b3d7c35d109be66666c6c1" },
+  "nvim-dap-disasm": { "branch": "master", "commit": "fb472cc6bfd3a64f626ad07d3e0cd209d0d1f3df" },
   "nvim-dap-view": { "branch": "main", "commit": "bfbbea7c5b1ba0a6de2079a8cc56000c09467f0b" },
   "nvim-lint": { "branch": "master", "commit": "6bf29b9dbdad60b38b489b23309c22ba6d4c915a" },
   "nvim-lspconfig": { "branch": "master", "commit": "06aa01dd2fbc5ae0b0da17789c04d1a2c793e731" },
