@@ -123,11 +123,6 @@ fn terminal() -> Result<Prompt<BufReader<File>, File>, String> {
 }
 
 fn run(args: Args) -> Result<(), String> {
-    if args.help {
-        print!("{}", cli::USAGE);
-        return Ok(());
-    }
-
     let dotfiles_dir = dotfiles_dir(args.dotfiles_dir.clone())?;
     let platform = Platform::detect();
     let hosts = inventory::discover(&dotfiles_dir, &platform)?;
@@ -197,23 +192,14 @@ fn require_ci(github_actions: Option<&str>) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
-    let invocation = match cli::parse_invocation(std::env::args().skip(1)) {
+    let invocation = match cli::parse_invocation(std::env::args_os()) {
         Ok(invocation) => invocation,
-        Err(error) => {
-            eprintln!("bootstrap: {error}\n\n{}", cli::USAGE);
-            return ExitCode::from(2);
-        }
+        Err(error) => error.exit(),
     };
 
     let result = match invocation {
         cli::Invocation::Select(args) => run(args),
-        cli::Invocation::Step { help: true, .. } => {
-            print!("{}", cli::USAGE);
-            Ok(())
-        }
-        cli::Invocation::Step {
-            step, dotfiles_dir, ..
-        } => run_step(&step, dotfiles_dir),
+        cli::Invocation::Step { step, dotfiles_dir } => run_step(&step, dotfiles_dir),
     };
 
     match result {
