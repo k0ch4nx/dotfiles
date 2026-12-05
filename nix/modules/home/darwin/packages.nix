@@ -13,6 +13,7 @@
     ghidra
     google-chrome
     iina
+    launchdeck
     lmstudio
     mcat
     omni

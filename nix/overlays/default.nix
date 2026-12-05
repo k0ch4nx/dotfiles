@@ -12,6 +12,7 @@ let
 
   darwinOverlayPaths = [
     ./borders.nix
+    ./launchdeck.nix
     ./omni.nix
     ./rift.nix
     ./terminal-browser.nix
