@@ -1,10 +1,7 @@
-//! 090 (rustup) and 140 (opencode plugins).
-
 use std::time::Duration;
 
 use crate::context::Context;
 
-/// 090.
 pub fn update_rust(context: &mut Context) -> Result<(), String> {
     if context.skip_updates {
         return Ok(());
@@ -12,7 +9,6 @@ pub fn update_rust(context: &mut Context) -> Result<(), String> {
     context.command("rustup").arg("update").status()
 }
 
-/// 140.
 pub fn update_opencode_plugins(context: &mut Context) -> Result<(), String> {
     update_opencode_plugins_with(context, Duration::from_secs(2))
 }
@@ -25,7 +21,6 @@ fn update_opencode_plugins_with(context: &mut Context, delay: Duration) -> Resul
         return Ok(());
     }
 
-    // `[[ "$(opencode2 service status)" == http* ]]`
     let (_, status) = context
         .command(OPENCODE)
         .args(["service", "status"])
@@ -39,7 +34,6 @@ fn update_opencode_plugins_with(context: &mut Context, delay: Duration) -> Resul
             .status()?;
     }
 
-    // `opencode2 plugin check 2>/dev/null | grep -q '^Server'`
     for _ in 0..MAX_ATTEMPTS {
         let (_, check) = context
             .command(OPENCODE)
@@ -94,8 +88,6 @@ mod tests {
         assert_eq!(log(&temp), "rustup update\n");
     }
 
-    /// A fake opencode2: `service status` prints `$STATUS`, `plugin check`
-    /// prints `Server` from the `$READY_AFTER`th call on.
     fn opencode(temp: &TempDir, status: &str, ready_after: u32) {
         let log = temp.path().join("log");
         let count = temp.path().join("count");

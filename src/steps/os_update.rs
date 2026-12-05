@@ -1,8 +1,5 @@
-//! 150 (macOS software updates) and 160 (Ubuntu packages and releases).
-
 use crate::context::Context;
 
-/// 150.
 pub fn update_macos(context: &mut Context) -> Result<(), String> {
     if context.skip_updates || !context.is_darwin() {
         return Ok(());
@@ -13,7 +10,6 @@ pub fn update_macos(context: &mut Context) -> Result<(), String> {
         .status()
 }
 
-/// 160.
 pub fn update_ubuntu(context: &mut Context) -> Result<(), String> {
     if context.skip_updates || !context.is_linux() {
         return Ok(());
@@ -64,8 +60,6 @@ mod tests {
         }
     }
 
-    /// `sudo do-release-upgrade --check-dist-upgrade-only` exits with
-    /// `check_status`.
     fn ubuntu(os: &str, check_status: i32) -> (Result<(), String>, String) {
         let temp = TempDir::new();
         let log = temp.path().join("log");

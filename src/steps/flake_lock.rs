@@ -1,26 +1,8 @@
-//! Step 050: updates `flake.lock` and regenerates `flake.nix`.
-//!
-//! Port of `scripts/steps/050-update-flake-lock.sh`. Nix authenticates to
-//! GitHub only through `access-tokens` in `NIX_CONFIG` (it never reads
-//! `GH_TOKEN`), so the token reaches Nix that way alone: the caller's value,
-//! [`NIX_FEATURES`] and `access-tokens = github.com=…`, passed with
-//! [`crate::exec::Cmd::secret_env`] (an explicit `NIX_CONFIG` replaces the
-//! runner's default, hence the features). `nix run` hands its own
-//! environment to the app it starts, so `.#write-flake` runs with
-//! `--set-env-var NIX_CONFIG <features>` and `--unset-env-var GH_TOKEN`, so
-//! it never sees the token. Nix applies these options to the app only,
-//! after evaluating and building it. Credentials no command needs
-//! ([`WITHHELD`], `GH_TOKEN`) are removed from every child even when the
-//! bootstrap inherited them. Like the script, commands are traced outside
-//! CI only.
-
 use crate::context::{
     Context, GITHUB_TOKEN_VAR, NIX_CACHE_PRIVATE_KEY_VAR, SCALR_TOKEN_VAR, Secret,
 };
 use crate::exec::{NIX_FEATURES, Runner};
 
-/// Never needed to update the lock file (least privilege). `GH_TOKEN` is
-/// not needed either: the token travels in `NIX_CONFIG`.
 pub const WITHHELD: [&str; 4] = [
     SCALR_TOKEN_VAR,
     NIX_CACHE_PRIVATE_KEY_VAR,
@@ -41,10 +23,6 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
 
 pub(crate) const INVALID_TOKEN: &str = "The GitHub token has an invalid format.";
 
-/// Whether `token` looks like a GitHub token (`ghp_…`, `github_pat_…`, or a
-/// classic hexadecimal one): ASCII letters, digits and `_` only. Anything
-/// else (whitespace, CR/LF, `#`, `=`, control characters) could add or
-/// change directives in the line-based `NIX_CONFIG`.
 fn valid_github_token(token: &str) -> bool {
     (1..=255).contains(&token.len())
         && token
@@ -52,10 +30,6 @@ fn valid_github_token(token: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
-/// The caller's `NIX_CONFIG`, [`NIX_FEATURES`] and the GitHub access token,
-/// or `None` when there is no token (the runner then passes the caller's
-/// value and the features itself). A malformed token is an error whose
-/// message never contains the value.
 pub(crate) fn nix_config(
     existing: Option<String>,
     token: Option<&Secret>,
@@ -128,12 +102,6 @@ mod tests {
     use crate::exec::fake;
     use crate::testing::TempDir;
 
-    /// The fake `nix` logs `pwd|args|probes`. Each probe says whether a
-    /// variable is `unset`, equal to the expected value (`ok`) or `other`,
-    /// so no secret value is ever written. The expected `NIX_CONFIG` is read
-    /// from the `expected-config` file (see [`expect_config`]). For `nix run`
-    /// it also applies `--set-env-var`/`--unset-env-var` like Nix does before
-    /// starting the app and logs the app's view as an `app|probes` line.
     fn setup(status: i32) -> (TempDir, Context, std::path::PathBuf) {
         let temp = TempDir::new();
         let log = temp.path().join("log");
@@ -173,8 +141,6 @@ fi"#,
         std::fs::write(temp.path().join("expected-config"), config).unwrap();
     }
 
-    /// What the runner gives Nix when the step sets no `NIX_CONFIG`: the
-    /// caller's value (this test process's) and the features.
     fn default_config() -> String {
         match std::env::var("NIX_CONFIG") {
             Ok(caller) if !caller.is_empty() => format!("{caller}\n{NIX_FEATURES}"),
@@ -186,9 +152,6 @@ fi"#,
         format!("substituters = x\n{NIX_FEATURES}\naccess-tokens = github.com=ghp_fake")
     }
 
-    /// The log of a successful run: every `nix` command sees the expected
-    /// `NIX_CONFIG` and no other credential; the app started by `nix run`
-    /// sees only the features.
     fn expected_log(dir: &std::path::Path) -> String {
         let dir = dir.display();
         let nix = "cfg=ok gh=unset tf=unset key=unset keyfile=unset";
@@ -211,10 +174,6 @@ fi"#,
         );
     }
 
-    /// Runs the step with every secret in the context, as a direct CI run
-    /// would (untraced runner): the `nix` commands get the caller's config,
-    /// the features and the access token, the app only the features, and
-    /// nothing gets `GH_TOKEN` or the withheld credentials.
     fn passes_only_the_nix_access_token() {
         let (temp, mut ctx, log) = setup(0);
         ctx.ci = true;
@@ -291,7 +250,6 @@ fi"#,
             assert_eq!(error, INVALID_TOKEN);
         }
 
-        // The step fails before running anything and never prints the value.
         let (_temp, mut ctx, log) = setup(0);
         ctx.secrets.github_token = Some(Secret::new("ghp_fake\nextra-x = injected".into()));
         let error = run_with(&ctx, None).unwrap_err();
@@ -302,9 +260,6 @@ fi"#,
 
     const INHERITED_MARKER: &str = "BOOTSTRAP_TEST_FLAKE_LOCK_INHERITED";
 
-    /// Re-runs [`inherited_environment_child`] in a child test process whose
-    /// environment holds the credentials, as if the bootstrap had inherited
-    /// them; this process's environment is never modified.
     #[test]
     fn inherited_credentials_are_withheld() {
         let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -339,9 +294,6 @@ fi"#,
         }
         passes_only_the_nix_access_token();
 
-        // Without a token in the context the inherited GH_TOKEN is denied
-        // too (only Context::from_env may capture it); Nix gets the default
-        // configuration from the runner.
         let (temp, ctx, log) = setup(0);
         expect_config(&temp, &default_config());
         run_with(&ctx, None).unwrap();
@@ -362,7 +314,6 @@ fi"#,
                 "nix run --accept-flake-config --set-env-var NIX_CONFIG '{NIX_FEATURES}' --unset-env-var GH_TOKEN .#write-flake exited with status 4"
             )
         );
-        // update, run and the app; lock never ran.
         assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 3);
 
         std::fs::remove_file(&log).unwrap();

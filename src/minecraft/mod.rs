@@ -1,12 +1,3 @@
-//! Step 040: updates the Minecraft modpacks under `minecraft/`.
-//!
-//! Port of `scripts/steps/040-update-minecraft.sh`. Under a `mkdir` lock the
-//! tree is copied to a staging directory, loader versions are refreshed,
-//! `packwiz` updates the packs and `loaders.nix`/`installers.nix` are
-//! regenerated; the result is published into the checkout only if the
-//! committed data did not change meanwhile, and restored from a backup when
-//! publishing fails.
-
 mod lock;
 mod pack;
 mod publish;
@@ -22,8 +13,6 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
     run_with(ctx, &|name| std::env::var(name).ok())
 }
 
-/// `var` supplies `MINECRAFT_UPDATE_LOCK`, `RUNNER_TEMP`, `XDG_STATE_HOME`,
-/// `TMPDIR` and `NIX_CONFIG`.
 fn run_with(ctx: &Context, var: &dyn Fn(&str) -> Option<String>) -> Result<(), String> {
     if ctx.skip_updates {
         return Ok(());
@@ -45,7 +34,6 @@ fn run_with(ctx: &Context, var: &dyn Fn(&str) -> Option<String>) -> Result<(), S
     Err("the minecraft update failed".to_owned())
 }
 
-/// Temporary paths removed when the update ends.
 #[derive(Default)]
 struct Workspace {
     staging: Option<PathBuf>,
@@ -76,8 +64,6 @@ impl Workspace {
     }
 }
 
-/// Returns whether the update succeeded (or was skipped because the lock is
-/// held outside CI); failures are reported on stderr.
 fn update(ctx: &Context, var: &dyn Fn(&str) -> Option<String>) -> bool {
     let lock_path = lock::lock_path(ctx.ci, &ctx.home, var);
     let lock = match lock::acquire(&lock_path, ctx.ci) {
@@ -108,8 +94,6 @@ fn write_file(path: &Path, content: &str) -> Result<(), String> {
         .map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
-/// `caller_nix_config` is the bootstrap's own `NIX_CONFIG`, kept when the
-/// `nix` commands get the GitHub access token.
 fn stage_and_publish(
     ctx: &Context,
     temp: &Path,
@@ -160,8 +144,6 @@ fn stage_and_publish(
     )
 }
 
-/// `packwiz update -y <name>` for every `*.pw.toml`, then `packwiz refresh`,
-/// in each pack.
 fn update_packs(minecraft: &Path, tools: &remote::Tools) -> Result<(), String> {
     for pack in pack::pack_directories(minecraft) {
         for name in pack::pack_files(&pack)? {
@@ -184,19 +166,9 @@ mod tests {
 
     const PACK: &str = "name = \"p\"\n[versions]\nminecraft = \"1.21.1\"\nneoforge = \"21.1.1\"\n";
 
-    /// Defines `probes EXPECTED_NIX_CONFIG`, which prints, without the
-    /// values, whether each variable is `unset`, equal to the expected value
-    /// (`ok`) or something `other`.
     const ENV_PROBE: &str = r#"probe() { if [[ -z "${!1+x}" ]]; then printf unset; elif [[ "${!1}" == "$2" ]]; then printf ok; else printf other; fi; }
 probes() { printf 'cfg=%s gh=%s tf=%s key=%s keyfile=%s' "$(probe NIX_CONFIG "$1")" "$(probe GH_TOKEN ghp_fake)" "$(probe TF_TOKEN_k0ch4nx_scalr_io tf_fake)" "$(probe NIX_CACHE_PRIVATE_KEY key_fake)" "$(probe NIX_CACHE_PRIVATE_KEY_FILE /fake/key)"; }"#;
 
-    /// Fake `curl` and `nix`: `curl` answers for the NeoForge URL only,
-    /// `nix run …#jq` passes its input through, `nix store prefetch-file`
-    /// prints a fixed hash and `nix run …#packwiz` logs and rewrites a mod.
-    /// `curl` expects the runner's default `NIX_CONFIG` (the features) and
-    /// `nix` the value in `expected-config`. Like Nix, `nix run` applies
-    /// `--unset-env-var` before starting the program and logs the program's
-    /// view as an `app|probes` line.
     fn setup(temp: &TempDir, nix_eval_rev: &str, packwiz_status: i32) -> (Context, PathBuf) {
         let bin = temp.path().join("bin");
         let log = temp.path().join("log");
@@ -267,8 +239,6 @@ esac"#
         fs::write(temp.path().join("expected-config"), config).unwrap();
     }
 
-    /// What the runner gives Nix when the step sets no `NIX_CONFIG`: the
-    /// caller's value (this test process's) and the features.
     fn default_config() -> String {
         match std::env::var("NIX_CONFIG") {
             Ok(caller) if !caller.is_empty() => format!("{caller}\n{NIX_FEATURES}"),
@@ -276,12 +246,7 @@ esac"#
         }
     }
 
-    /// Every `nix` and `curl` command sees the `NIX_CONFIG` meant for it and
-    /// no credential variable: not `GH_TOKEN` (even inherited) nor the
-    /// withheld ones.
     const CHILD_ENV: &str = "|cfg=ok gh=unset tf=unset key=unset keyfile=unset";
-    /// Programs started by `nix run` (jq, packwiz) see no `NIX_CONFIG` and no
-    /// credential at all.
     const APP_ENV: &str = "app|cfg=unset gh=unset tf=unset key=unset keyfile=unset";
 
     #[test]
@@ -289,13 +254,11 @@ esac"#
         full_update(true);
     }
 
-    /// Runs the update with or without `GH_TOKEN` in the context.
     fn full_update(context_token: bool) {
         let temp = TempDir::new();
         let rev = "0123456789abcdef0123456789abcdef01234567";
         let (mut ctx, log) = setup(&temp, rev, 0);
         if context_token {
-            // The `vars` of the test have no caller `NIX_CONFIG`.
             expect_config(
                 &temp,
                 &format!("{NIX_FEATURES}\naccess-tokens = github.com=ghp_fake"),
@@ -340,7 +303,6 @@ esac"#
             .filter(|line| !line.starts_with("nix eval "))
             .collect();
         assert!(children.len() > 5);
-        // The `nix eval` expression spans lines; its probe follows the last one.
         assert!(log.contains(&format!("locked.rev\n        {expected}|")));
         assert!(children.iter().all(|line| line.contains(expected)), "{log}");
         let runs = children
@@ -354,7 +316,6 @@ esac"#
             .collect();
         assert!(runs > 3 && apps.len() == runs, "{log}");
         assert!(apps.iter().all(|line| *line == APP_ENV), "{log}");
-        // packwiz runs in the staging copy, never in the checkout.
         let packwiz: Vec<&str> = lines
             .iter()
             .copied()
@@ -372,17 +333,12 @@ esac"#
             assert!(!log.contains(secret));
         }
 
-        // Temporary files, the backup and the lock are gone.
         assert_eq!(fs::read_dir(temp.path().join("tmp")).unwrap().count(), 0);
         assert!(!temp.path().join("state/minecraft-update.lock").exists());
     }
 
     const INHERITED_MARKER: &str = "BOOTSTRAP_TEST_MINECRAFT_INHERITED";
 
-    /// The test binary re-runs [`inherited_environment_child`] with the
-    /// credentials in its own environment, as if the bootstrap had been
-    /// started with them; the process environment of this binary is never
-    /// modified.
     #[test]
     fn inherited_credentials_are_withheld() {
         let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -415,7 +371,6 @@ esac"#
         if std::env::var_os(INHERITED_MARKER).is_none() {
             return;
         }
-        // GH_TOKEN from the context, then none: the inherited one is denied.
         full_update(true);
         full_update(false);
     }
@@ -442,7 +397,6 @@ esac"#
         let (mut ctx, log) = setup(&temp, "", 0);
         ctx.ci = true;
         assert!(run_with(&ctx, &vars(&temp)).is_err());
-        // Only `nix eval` ran (its multi-line expression spans several lines).
         let after_eval = fs::read_to_string(&log).unwrap();
         assert!(after_eval.starts_with("nix eval ") && after_eval.matches("nix ").count() == 1);
         assert!(!after_eval.contains("curl"));

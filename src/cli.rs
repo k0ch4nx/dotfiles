@@ -1,5 +1,3 @@
-//! Command-line arguments.
-
 use std::path::PathBuf;
 
 pub const USAGE: &str = "\
@@ -142,9 +140,6 @@ pub fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Args, String
             Ok(())
         };
 
-        // A repeated option is rejected rather than letting the last one win,
-        // so a user-supplied --dotfiles-dir cannot override the checkout the
-        // shell entry passes.
         fn once<T>(slot: &mut Option<T>, name: &str, value: T) -> Result<(), String> {
             if slot.is_some() {
                 return Err(format!("{name} was given more than once"));

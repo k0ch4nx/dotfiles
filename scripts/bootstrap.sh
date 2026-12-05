@@ -23,18 +23,8 @@ function checkout_root() {
     printf '%s' "${root}"
 }
 
-# Everything before the tool starts has side effects even with --dry-run or
-# when the selection is cancelled: Nix may be installed, the checkout cloned
-# and the tool built.
-
 readonly NIX_FEATURES='extra-experimental-features = nix-command flakes'
 
-# A fresh Nix install enables no experimental features, but the bootstrap and
-# its steps use nix-command and flakes. NIX_CONFIG gets them for this run; the
-# installer persists them through NIX_EXTRA_CONF (see install_nix). A caller's
-# NIX_EXTRA_CONF is dropped so nothing else (an access token, say) is written
-# to /etc/nix/nix.conf; the tool never passes NIX_EXTRA_CONF on, and passes
-# NIX_CONFIG only to Nix itself. Tracing stays off so neither value is printed.
 function enable_nix_features() {
     local restore_xtrace='false'
     if [[ "$-" == *x* ]]; then
@@ -58,9 +48,6 @@ function enable_nix_features() {
     fi
 }
 
-# Installs Nix unless it is already available. Neither curl nor the
-# installer sees the caller's NIX_CONFIG (it may hold access tokens); proxy
-# and CA settings such as HTTPS_PROXY or SSL_CERT_FILE pass through.
 function install_nix() {
     local profile='/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh'
 
@@ -101,8 +88,6 @@ function install_nix() {
 function main() {
     local -r repository_owner='k0ch4nx'
 
-    # --install-nix-only (only as the sole argument) stops after installing
-    # Nix; CI uses it to prepare a fresh WSL distribution.
     local install_nix_only='false'
     if [[ "$#" -eq 1 && "$1" == '--install-nix-only' ]]; then
         install_nix_only='true'
@@ -119,8 +104,6 @@ function main() {
         readonly GHQ_ROOT="${HOME}/Developer"
         ;;
     Linux)
-        # Only the ubuntu-wsl host exists for Linux. Stop before installing
-        # Nix, cloning or building anything elsewhere.
         if [[ ! -r /proc/sys/kernel/osrelease ]] ||
             ! grep -qi microsoft /proc/sys/kernel/osrelease; then
             printf 'Unsupported Linux environment: only WSL is supported\n' >&2
@@ -161,8 +144,6 @@ function main() {
     readonly DOTFILES_DIR
     export DOTFILES_DIR
 
-    # Git comes from nixpkgs: a fresh macOS has only the Command Line Tools
-    # stub at /usr/bin/git.
     if [[ ! -e "${DOTFILES_DIR}" ]]; then
         nix \
             shell \
@@ -191,17 +172,12 @@ function main() {
         return 1
     fi
 
-    # An existing checkout is never updated automatically.
     if [[ ! -f "${DOTFILES_DIR}/nix/bootstrap/default.nix" ]]; then
         printf '%s predates the Rust bootstrap tool. Update it, for example with\n  git -C %q pull --ff-only\nand run the bootstrap again.\n' \
             "${DOTFILES_DIR}" "${DOTFILES_DIR}" >&2
         return 1
     fi
 
-    # nix/bootstrap copies only the crate sources into the Nix store and pins
-    # nixpkgs from flake.lock. It never evaluates the flake, so neither the
-    # rest of the checkout nor the flake's nixConfig (private R2 cache) is
-    # involved.
     local bootstrap
     bootstrap="$(
         nix \

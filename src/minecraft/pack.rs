@@ -1,13 +1,9 @@
-//! `pack.toml` handling and the text pipelines (`sort -u`, `cut`, `read`)
-//! of the shell step.
-
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 pub const LOADERS: [&str; 4] = ["fabric", "quilt", "neoforge", "forge"];
 
-/// `minecraft/*/` entries that contain a `pack.toml`, in name order.
 pub fn pack_directories(minecraft: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(minecraft) else {
         return Vec::new();
@@ -31,7 +27,6 @@ fn match_key<'a>(line: &'a str, key: &str) -> Option<&'a str> {
         .strip_suffix('"')
 }
 
-/// `sed -n "s/^key = \"\(.*\)\"$/\1/p" pack.toml` (every match, one per line).
 pub fn pack_version(pack: &Path, key: &str) -> String {
     let Ok(content) = std::fs::read(pack.join("pack.toml")) else {
         return String::new();
@@ -44,8 +39,6 @@ pub fn pack_version(pack: &Path, key: &str) -> String {
         .join("\n")
 }
 
-/// Replaces the value of every `key = "…"` line, like the `sed`
-/// substitution of the shell step (trailing blank lines are dropped).
 pub fn set_pack_version(pack: &Path, key: &str, version: &str) -> Result<(), String> {
     let path = pack.join("pack.toml");
     let content =
@@ -66,8 +59,6 @@ pub fn set_pack_version(pack: &Path, key: &str, version: &str) -> Result<(), Str
     std::fs::write(&path, text).map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
-/// The `loader minecraft-version loader-version` lines of all packs, like
-/// `loader_pairs | sort -u`.
 pub fn loader_pairs(minecraft: &Path) -> Vec<String> {
     let mut text = String::new();
     for pack in pack_directories(minecraft) {
@@ -85,7 +76,6 @@ pub fn loader_pairs(minecraft: &Path) -> Vec<String> {
     lines
 }
 
-/// `cut -d ' ' -f <1 or 1,2>`
 pub fn cut(line: &str, fields: usize) -> String {
     if !line.contains(' ') {
         return line.to_owned();
@@ -93,8 +83,6 @@ pub fn cut(line: &str, fields: usize) -> String {
     line.split(' ').take(fields).collect::<Vec<_>>().join(" ")
 }
 
-/// `read -r a b …` with the default `IFS`: `count` fields, the last one
-/// taking the rest of the line.
 pub fn read_fields(line: &str, count: usize) -> Vec<String> {
     let blank = [' ', '\t'];
     let mut rest = line.trim_matches(blank);
@@ -115,8 +103,6 @@ pub fn read_fields(line: &str, count: usize) -> Vec<String> {
     fields
 }
 
-/// Keeps the packs that target `minecraft_version` and declare `loader` on
-/// `version`.
 pub fn sync_pack_versions(
     minecraft: &Path,
     loader: &str,
@@ -136,8 +122,6 @@ pub fn sync_pack_versions(
     Ok(())
 }
 
-/// The packwiz names (`*.pw.toml` minus the suffix) under `pack`, ordered by
-/// path like `find . -type f -name '*.pw.toml' | LC_ALL=C sort`.
 pub fn pack_files(pack: &Path) -> Result<Vec<OsString>, String> {
     let mut files: Vec<PathBuf> = super::tree::walk(pack)?
         .into_iter()

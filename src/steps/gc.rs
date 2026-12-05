@@ -1,5 +1,3 @@
-//! 170: collect Nix garbage for the user and for root.
-
 use crate::context::Context;
 
 const FLAGS: [&str; 8] = [

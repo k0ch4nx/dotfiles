@@ -1,7 +1,3 @@
-//! 100–130: Neovim plugin, Tree-sitter and codediff updates. The Lua
-//! programs and arguments are the ones the shell steps passed to `nvim`,
-//! verbatim; each Lua program is fed on stdin like the shell here-documents.
-
 use crate::context::Context;
 
 const CI_HOOK_COMMAND: &str = r###"lua local f = update_neovim_lock; if type(f) ~= "function" then io.stderr:write("100-update-neovim-plugins: hook failed to load\n"); vim.cmd("cquit 1") else f() end"###;
@@ -164,8 +160,6 @@ fn headless(context: &Context, lua: &str) -> Result<(), String> {
         .status()
 }
 
-/// 100: outside CI a plain `Lazy! sync`; in CI a hook that fails on any
-/// plugin task error so the lock update job cannot pass silently.
 pub fn update_plugins(context: &mut Context) -> Result<(), String> {
     if context.skip_updates {
         return Ok(());
@@ -182,12 +176,10 @@ pub fn update_plugins(context: &mut Context) -> Result<(), String> {
         .status()
 }
 
-/// 110. Not skipped by `SKIP_UPDATES`.
 pub fn install_treesitter_parsers(context: &mut Context) -> Result<(), String> {
     headless(context, INSTALL_PARSERS_LUA)
 }
 
-/// 120.
 pub fn update_treesitter_parsers(context: &mut Context) -> Result<(), String> {
     if context.skip_updates {
         return Ok(());
@@ -195,7 +187,6 @@ pub fn update_treesitter_parsers(context: &mut Context) -> Result<(), String> {
     headless(context, UPDATE_PARSERS_LUA)
 }
 
-/// 130.
 pub fn update_codediff(context: &mut Context) -> Result<(), String> {
     if context.skip_updates {
         return Ok(());
@@ -210,7 +201,6 @@ mod tests {
     use crate::exec::fake;
     use crate::testing::TempDir;
 
-    /// A fake nvim that records its arguments and stdin.
     fn setup(os: &str) -> (TempDir, Context) {
         let temp = TempDir::new();
         let log = temp.path().join("log");

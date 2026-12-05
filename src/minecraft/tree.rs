@@ -1,6 +1,3 @@
-//! File-tree helpers standing in for `cp -R`, `mv`, `mktemp`, `cmp`/`cat`
-//! and the `tree_hash`/`sync_directory` functions of the shell step.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
@@ -8,9 +5,6 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// The regular files under a directory (symlinks excluded, like
-/// `find -type f`) with their contents. Two snapshots are equal exactly when
-/// the `tree_hash` outputs of the shell step would be.
 pub type Snapshot = BTreeMap<PathBuf, Vec<u8>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,8 +14,6 @@ pub enum Kind {
     Other,
 }
 
-/// Entries below `root` in pre-order, relative to `root`, without following
-/// symlinks (like `find root -mindepth 1`).
 pub fn walk(root: &Path) -> Result<Vec<(PathBuf, Kind)>, String> {
     let mut entries = Vec::new();
     walk_into(root, Path::new(""), &mut entries)?;
@@ -73,8 +65,6 @@ pub fn snapshot(directory: &Path) -> Result<Snapshot, String> {
     Ok(snapshot)
 }
 
-/// `cp -R source destination`: symlinks are copied as symlinks, and an
-/// existing destination directory receives `source` under its own name.
 pub fn copy_tree(source: &Path, destination: &Path) -> Result<(), String> {
     let destination = if destination.is_dir() {
         match source.file_name() {
@@ -122,8 +112,6 @@ fn copy_entry(source: &Path, destination: &Path) -> Result<(), String> {
     }
 }
 
-/// `mv source destination` for a destination that does not exist, copying
-/// and deleting when they are on different file systems.
 pub fn move_path(source: &Path, destination: &Path) -> Result<(), String> {
     match fs::rename(source, destination) {
         Ok(()) => Ok(()),
@@ -144,7 +132,6 @@ pub fn move_path(source: &Path, destination: &Path) -> Result<(), String> {
     }
 }
 
-/// `rm -rf -- path || true`
 pub fn remove_all(path: &Path) {
     let _ = match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() => fs::remove_dir_all(path),
@@ -153,7 +140,6 @@ pub fn remove_all(path: &Path) {
     };
 }
 
-/// `cmp --silent source destination || cat source >destination`
 pub fn replace_if_changed(source: &Path, destination: &Path) -> Result<(), String> {
     let content =
         fs::read(source).map_err(|error| format!("cannot read {}: {error}", source.display()))?;
@@ -164,8 +150,6 @@ pub fn replace_if_changed(source: &Path, destination: &Path) -> Result<(), Strin
         .map_err(|error| format!("cannot write {}: {error}", destination.display()))
 }
 
-/// Makes `destination` hold the same regular files and directories as
-/// `source`, rewriting only changed files and deleting what `source` lacks.
 pub fn sync_directory(source: &Path, destination: &Path) -> Result<(), String> {
     let entries = walk(source)?;
     for (relative, kind) in &entries {
@@ -180,8 +164,6 @@ pub fn sync_directory(source: &Path, destination: &Path) -> Result<(), String> {
             replace_if_changed(&source.join(relative), &destination.join(relative))?;
         }
     }
-    // Reversed pre-order visits children before their directory, like
-    // `find -depth`.
     for (relative, _) in walk(destination)?.iter().rev() {
         if source.join(relative).exists() {
             continue;
@@ -214,7 +196,6 @@ fn unique_name() -> String {
     )
 }
 
-/// `mktemp -d` under `base` (mode 0700).
 pub fn make_temp_dir(base: &Path) -> Result<PathBuf, String> {
     loop {
         let path = base.join(unique_name());
@@ -231,7 +212,6 @@ pub fn make_temp_dir(base: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// `mktemp` under `base` (mode 0600).
 pub fn make_temp_file(base: &Path) -> Result<PathBuf, String> {
     loop {
         let path = base.join(unique_name());
@@ -325,7 +305,6 @@ mod tests {
 
         assert_eq!(snapshot(&source).unwrap(), snapshot(&destination).unwrap());
         assert!(!destination.join("gone").exists());
-        // Rewritten in place: the mode of the destination file is kept.
         let mode = fs::metadata(destination.join("changed"))
             .unwrap()
             .permissions()

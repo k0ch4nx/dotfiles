@@ -1,21 +1,14 @@
-//! Moves the staged update into the checkout, restoring the committed data
-//! when anything goes wrong (`publish_minecraft` of the shell step).
-
 use std::path::{Path, PathBuf};
 
 use super::tree::{self, Snapshot};
 
 pub struct Paths<'a> {
-    /// `<checkout>/minecraft`
     pub minecraft: &'a Path,
-    /// The staging directory; the update is in `<staging>/minecraft`.
     pub staging: &'a Path,
     pub backup_root: &'a Path,
-    /// `<backup_root>/minecraft`
     pub backup: &'a Path,
     pub loaders: &'a Path,
     pub installers: &'a Path,
-    /// `TMPDIR` (or `/tmp`)
     pub temp: &'a Path,
 }
 
@@ -25,8 +18,6 @@ struct State {
     original: Option<Snapshot>,
 }
 
-/// Publishes the staged tree. On failure the diagnostics before the last one
-/// are printed and the last one is returned.
 pub fn publish(paths: &Paths<'_>, baseline: &Snapshot) -> Result<(), String> {
     let mut state = State::default();
     match publish_steps(paths, baseline, &mut state) {
@@ -78,7 +69,6 @@ fn matches(directory: &Path, original: &Snapshot) -> bool {
     directory.is_dir() && tree::snapshot(directory).is_ok_and(|current| &current == original)
 }
 
-/// Copies the backup under `TMPDIR` so it survives the cleanup.
 fn preserve_backup(paths: &Paths<'_>) -> Option<PathBuf> {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -97,8 +87,6 @@ fn preserve_backup(paths: &Paths<'_>) -> Option<PathBuf> {
     }
 }
 
-/// Puts the backup back in place of the published tree. `restored` is the
-/// work directory, kept on failure.
 fn restore(paths: &Paths<'_>, original: &Snapshot, restored: &mut Option<PathBuf>) -> bool {
     let directory = match tree::make_temp_dir(paths.temp) {
         Ok(directory) => directory,
@@ -301,8 +289,6 @@ mod tests {
     fn restores_the_committed_tree_when_publishing_fails() {
         let fixture = Fixture::new();
         let baseline = tree::snapshot(&fixture.path("repo/minecraft")).unwrap();
-        // A directory in the checkout where the staged tree has a file makes
-        // the sync fail after the backup was taken.
         fs::remove_file(fixture.path("staging/minecraft/pack/mods/added.pw.toml")).unwrap();
         fs::create_dir_all(fixture.path("staging/minecraft/pack/mods/gone.pw.toml")).unwrap();
         fs::write(
@@ -319,7 +305,6 @@ mod tests {
             tree::snapshot(&fixture.path("repo/minecraft")).unwrap(),
             baseline
         );
-        // The preserved copy and the backup root are removed after a clean restore.
         assert!(!fixture.path("backup").exists());
         assert_eq!(fs::read_dir(fixture.path("tmp")).unwrap().count(), 0);
     }

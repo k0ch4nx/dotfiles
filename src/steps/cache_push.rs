@@ -1,21 +1,11 @@
-//! 080: sign the configuration closure and copy it to the R2 cache
-//! (formerly `scripts/steps/080-push-nix-cache.sh`).
-//!
-//! The signing key reaches `nix store sign` only on stdin (`/dev/stdin`) and
-//! the R2 keys only through the environment. The key is dropped from the
-//! context afterwards, like the trailing `unset NIX_CACHE_PRIVATE_KEY`.
-
 use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::context::{Context, StorePath};
 use crate::scalr::{self, Mode};
 
-/// Inputs that live outside [`Context`], plus the clock for tests.
 pub(crate) struct Options {
-    /// `NIX_CACHE_TARGET`, checked by [`check_flake_target`]
     pub target: Option<String>,
-    /// `NIX_CACHE_PRIVATE_KEY_FILE`
     pub key_file: Option<PathBuf>,
     pub sleep: fn(Duration),
 }
@@ -31,7 +21,6 @@ impl Options {
     }
 }
 
-/// Store paths per `nix store sign` call when the key comes on stdin.
 const SIGN_CHUNK: usize = 500;
 
 pub fn run(ctx: &mut Context) -> Result<(), String> {
@@ -80,8 +69,6 @@ pub(crate) fn run_with(ctx: &Context, options: &Options) -> Result<(), String> {
         if !is_executable(&root_nix) {
             return Err(format!("{} is not executable", root_nix.display()));
         }
-        // Only Nix store access requires root; sudo drops NIX_CONFIG, so
-        // nix-command is enabled explicitly.
         ctx.command("sudo")
             .args([
                 "-H",
@@ -146,9 +133,6 @@ pub(crate) fn manifest(closure: &[StorePath]) -> String {
         .collect()
 }
 
-/// The closure to publish: `ctx.closure_file` (written by 060 in CI) or the
-/// closure of the host configuration built now. Every line must be a store
-/// path.
 pub(crate) fn closure(
     ctx: &Context,
     target: Option<&str>,
@@ -202,17 +186,6 @@ pub(crate) fn closure(
         .collect()
 }
 
-/// The only `NIX_CACHE_TARGET` forms accepted; anything else fails before a
-/// command is built or traced, so a credential cannot reach a log:
-///
-/// - `git+file:///<absolute path>[#<attribute>]`: a local checkout (Nix copies
-///   only Git-tracked files, unlike `path:` or a bare path).
-/// - `github:<owner>/<repo>[/<ref>][#<attribute>]`
-///
-/// `git+https://` and `git+ssh://` are refused because their userinfo or
-/// query could carry a token. Queries (`?`), userinfo (`@`), percent-encoding
-/// (`%`), whitespace and any character outside the sets below are refused in
-/// every form. The value is never printed.
 pub(crate) const TARGET_ERROR: &str = "NIX_CACHE_TARGET must be git+file:///<absolute path>[#<attribute>] or github:<owner>/<repo>[/<ref>][#<attribute>] without credentials, queries or percent-encoding.";
 
 pub(crate) fn check_flake_target(target: &str) -> Result<(), String> {
@@ -285,8 +258,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// A fake nix logging `args|AWS_SECRET_ACCESS_KEY|stdin`; `store info`
-    /// exits with the next status of `info-statuses` (default 0).
     pub fn fake_nix(bin: &Path, dir: &Path) {
         fake::program(
             bin,
@@ -297,7 +268,6 @@ case "$1 $2" in
   'store info')
     status=0
     if [ -s "$d/info-statuses" ]; then
-      # Builtins only: the test PATH holds just the fakes and bash.
       {{ read -r status; rest=''; while read -r l; do rest="$rest $l"; done; }} <"$d/info-statuses"
       printf '%s\n' $rest >"$d/info-statuses"
       status="${{status:-0}}"
@@ -395,8 +365,6 @@ esac"#,
         .unwrap();
 
         let log = log(&temp);
-        // The closure file is used as is: no `nix build` / `nix path-info`.
-        // (Match whole commands; the temp path may contain "build".)
         assert!(
             !log.lines()
                 .any(|line| line.starts_with("build ") || line.starts_with("path-info ")),
@@ -516,8 +484,6 @@ esac"#,
 
     pub const SENTINEL: &str = "SENTINEL-s3cr3t";
 
-    /// Targets that carry the sentinel as a credential in userinfo, a query,
-    /// a fragment or percent-encoded form.
     pub fn credential_targets() -> Vec<String> {
         [
             "git+https://user:{}@github.com/a/b#x",
@@ -557,7 +523,6 @@ esac"#,
             let error = run_with(&ctx, &options).unwrap_err();
             assert!(!error.contains(SENTINEL), "{target}: {error}");
         }
-        // Only the credential checks ran; no `nix build` ever saw a target.
         let log = log(&temp);
         assert!(!log.contains(SENTINEL), "{log}");
         assert!(log.lines().all(|line| line.starts_with("info|")), "{log}");

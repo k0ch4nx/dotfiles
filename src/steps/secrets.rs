@@ -1,11 +1,3 @@
-//! 020: prepare the Scalr token, the Nix cache signing key and the GitHub
-//! token (formerly `scripts/steps/020-prepare-terraform-auth.sh`).
-//!
-//! In CI the Scalr token must come from the environment. Locally, missing
-//! values are decrypted with `rage` and the YubiKey plugin from the tracked
-//! `secrets/*.age` files. Decrypted values only ever live in [`Secret`]s;
-//! `rage` writes them to a captured pipe.
-
 use std::path::{Path, PathBuf};
 
 use crate::context::{Context, Secret};
@@ -30,7 +22,6 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
         return Ok(());
     }
 
-    // Locate every input before asking the YubiKey for anything.
     let locate = |present: bool, name: &str| -> Result<Option<PathBuf>, String> {
         if present {
             Ok(None)
@@ -67,7 +58,6 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
     Ok(())
 }
 
-/// The Scalr token from the context, or decrypted like `read_scalr_token`.
 pub fn scalr_token(ctx: &Context) -> Result<Secret, String> {
     if let Some(token) = &ctx.secrets.scalr_token {
         return Ok(token.clone());
@@ -139,14 +129,12 @@ impl Decryptor {
             .arg(file)
             .output()
             .map_err(|error| format!("Failed to decrypt {}: {error}", file.display()))?;
-        // `$(...)` dropped trailing newlines.
         let trimmed = value.trim_end_matches('\n').len();
         value.truncate(trimmed);
         Ok(Secret::new(value))
     }
 }
 
-/// The first of `names` on PATH, else `bin/<program>` of `installable`.
 fn find_tool(
     ctx: &Context,
     names: &[&str],
@@ -182,8 +170,6 @@ mod tests {
     use crate::exec::fake;
     use crate::testing::TempDir;
 
-    /// Writes the tracked files and a fake rage that prints `value-of-<file>`
-    /// and logs whether the plugin is on its PATH.
     fn setup(temp: &TempDir) -> PathBuf {
         let dotfiles = temp.path().join("dotfiles");
         for name in [
@@ -217,7 +203,6 @@ mod tests {
         let temp = TempDir::new();
         let log = setup(&temp);
         let mut ctx = context(&temp, "macos");
-        // The plugin is found on PATH but lives outside rage's directory.
         ctx.runner
             .prepend_path(&[temp.path().join("plugins")])
             .unwrap();
@@ -304,7 +289,6 @@ mod tests {
             "nix",
             "echo /nix/store/0123456789abcdfghijklmnpqrsvwxyz-rage",
         );
-        // The fake store path does not exist, so the fallback fails closed.
         let error = find_tool(&ctx, &["rage"], "nixpkgs#rage^out", "rage").unwrap_err();
         assert!(error.contains("is not executable"), "{error}");
 

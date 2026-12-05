@@ -1,13 +1,3 @@
-//! 081: refresh the R2 objects of the configuration closure so lifecycle
-//! rules keep them (formerly `scripts/steps/081-touch-nix-cache.sh`).
-//!
-//! - A per-scope marker object (`_touch/<scope>`) limits refreshes to one
-//!   per day; it is only written after every object was refreshed.
-//! - Objects are resolved and refreshed by 32 workers with three attempts
-//!   each. A NAR that disappeared (`NoSuchKey`) is repaired by deleting its
-//!   `.narinfo`, copying the store path again and verifying the upload.
-//! - R2 keys reach `aws` and `nix` only through the environment.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -22,16 +12,10 @@ const MIN_INTERVAL: u64 = 86_400;
 const WORKERS: usize = 32;
 const ATTEMPTS: usize = 3;
 
-/// Inputs that live outside [`Context`], plus seams for tests.
 pub(crate) struct Options {
-    /// `NIX_CACHE_TARGET`
     pub target: Option<String>,
-    /// `R2_TOUCH_SCOPE`
     pub scope: Option<String>,
-    /// `R2_TOUCH_ID`
     pub touch_id: Option<String>,
-    /// The `aws` program; `None` builds `nixpkgs#awscli2` like the
-    /// `nix shell nixpkgs#awscli2` re-exec did.
     pub aws: Option<PathBuf>,
     pub sleep: fn(Duration),
     pub now: fn() -> u64,
@@ -79,7 +63,6 @@ pub(crate) fn run_with(ctx: &Context, options: &Options) -> Result<(), String> {
     };
 
     let touch = Touch {
-        // Per-object commands are not traced, as `set +x` did.
         runner: Runner::new(ctx.runner.path().to_owned(), false),
         aws,
         endpoint: r2.endpoint.clone(),
@@ -142,7 +125,6 @@ fn build_aws(ctx: &Context) -> Result<PathBuf, String> {
     Ok(aws)
 }
 
-/// `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`
 fn is_touch_id(id: &str) -> bool {
     let bytes = id.as_bytes();
     (1..=128).contains(&bytes.len())
@@ -152,7 +134,6 @@ fn is_touch_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"._:-".contains(b))
 }
 
-/// `date -u +%Y%m%dT%H%M%SZ` followed by the process ID and a nonce.
 fn default_touch_id(now: u64) -> String {
     let (year, month, day) = civil_from_days((now / 86_400) as i64);
     let seconds = now % 86_400;
@@ -169,7 +150,6 @@ fn default_touch_id(now: u64) -> String {
     )
 }
 
-/// Howard Hinnant's `civil_from_days`.
 fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -183,7 +163,6 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (year, month, day)
 }
 
-/// Runs `job` on every item with up to [`WORKERS`] threads, keeping order.
 fn parallel<T: Sync, R: Send>(items: &[T], job: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let next = AtomicUsize::new(0);
     let mut results: Vec<(usize, R)> = std::thread::scope(|scope| {
@@ -214,7 +193,6 @@ fn one_line(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace('\n', " ")
 }
 
-/// The `URL:` field of a narinfo; it becomes an object key.
 fn narinfo_url(narinfo: &str) -> Option<String> {
     let url = narinfo
         .lines()
@@ -267,8 +245,6 @@ impl Touch {
             .stdin_null()
     }
 
-    /// Retries `attempt` up to [`ATTEMPTS`] times, sleeping a second between
-    /// failures; returns the last error.
     fn retry<T>(&self, mut attempt: impl FnMut() -> Result<T, String>) -> Result<T, String> {
         let mut last = String::new();
         for index in 0..ATTEMPTS {
@@ -319,7 +295,6 @@ impl Touch {
         if !valid {
             return None;
         }
-        // A marker from the future is not trusted.
         (self.now)().checked_sub(epoch.parse().ok()?)
     }
 
@@ -336,7 +311,6 @@ impl Touch {
 
     fn copy_object(&self, key: &str) -> Result<(), String> {
         self.retry(|| {
-            // R2 MERGE retains source standard and custom metadata.
             let command = self.aws("s3api", "copy-object").args([
                 "--bucket",
                 &self.bucket,
@@ -366,7 +340,6 @@ impl Touch {
         closure: &[StorePath],
         marker: &str,
     ) -> Result<(), String> {
-        // Resolve `<hash>.narinfo` and the NAR it points to.
         let resolved = parallel(closure, |path| {
             let hash = store_hash(path);
             let narinfo = self.read_narinfo(hash).unwrap_or_default();
@@ -425,8 +398,6 @@ impl Touch {
         }
 
         if !failures.is_empty() {
-            // Unlike the shell version, a failure that is not a repairable
-            // missing NAR (e.g. a missing `.narinfo`) is never ignored.
             if repaired && others.is_empty() {
                 println!("Repaired {} stale objects.", missing.len());
             } else {
@@ -466,8 +437,6 @@ impl Touch {
         Ok(())
     }
 
-    /// Re-uploads the store paths whose narinfo points at the missing
-    /// `nar_key`, then refreshes the new objects. Progress goes to `log`.
     fn repair(
         &self,
         ctx: &Context,
@@ -573,7 +542,6 @@ impl Touch {
         ok
     }
 
-    /// Checks every uploaded narinfo and its NAR; returns the keys to retouch.
     fn verify(&self, hashes: &BTreeSet<String>) -> Result<BTreeSet<String>, String> {
         let mut keys = BTreeSet::new();
         for hash in hashes {
@@ -613,9 +581,6 @@ mod tests {
         NOW
     }
 
-    /// A fake S3 backed by `store/<key>` files, logging to `aws.log`.
-    /// `copy-object` of a key listed in `missing` fails with NoSuchKey until
-    /// the key is uploaded again by the fake `nix copy`.
     fn setup(temp: &TempDir) -> (Context, Options) {
         let bin = temp.path().join("bin");
         let d = temp.path().display().to_string();
@@ -646,7 +611,6 @@ esac"#,
                 secret = scalr_fixture::secret_key("rw"),
             ),
         );
-        // `nix copy` restores the deleted narinfo and NAR.
         fake::program(
             &bin,
             "nix",
@@ -757,7 +721,6 @@ cp "$d/restore/"* "$d/store/" 2>/dev/null; mkdir -p "$d/store/nar" && cp "$d/res
     fn failures_fail_closed_without_a_marker() {
         let temp = TempDir::new();
         let (ctx, options) = setup(&temp);
-        // A NAR that the copy cannot restore.
         std::fs::remove_file(temp.path().join("store/nar/1.nar.xz")).unwrap();
         assert_eq!(
             run_with(&ctx, &options).unwrap_err(),
@@ -765,7 +728,6 @@ cp "$d/restore/"* "$d/store/" 2>/dev/null; mkdir -p "$d/store/nar" && cp "$d/res
         );
         assert!(read(&temp, "put").is_empty());
 
-        // An unreadable narinfo.
         let temp = TempDir::new();
         let (ctx, options) = setup(&temp);
         for entry in std::fs::read_dir(temp.path().join("store")).unwrap() {
@@ -780,7 +742,6 @@ cp "$d/restore/"* "$d/store/" 2>/dev/null; mkdir -p "$d/store/nar" && cp "$d/res
         );
         assert!(read(&temp, "put").is_empty());
 
-        // An empty closure.
         let temp = TempDir::new();
         let (mut ctx, options) = setup(&temp);
         let empty = temp.path().join("empty");

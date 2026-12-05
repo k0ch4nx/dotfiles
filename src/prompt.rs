@@ -1,6 +1,3 @@
-//! Interactive selection. The shell entry may be piped into Bash, so the
-//! caller passes the controlling terminal rather than stdin.
-
 use std::io::{BufRead, Write};
 
 use crate::inventory::Host;
@@ -36,7 +33,6 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         writeln!(self.output, "{text}").map_err(|error| error.to_string())
     }
 
-    /// Asks until `choose` accepts the answer; an empty answer means `default`.
     fn choose<T>(
         &mut self,
         question: &str,

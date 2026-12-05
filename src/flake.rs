@@ -1,12 +1,3 @@
-//! The flake reference of a dotfiles checkout.
-//!
-//! `git+file://` makes Nix copy only Git-tracked files into the
-//! world-readable store: uncommitted changes to tracked files and `git add -N`
-//! files are included; untracked, ignored and `.git` contents are not. Nix
-//! fails when the directory is not the root of a Git checkout or worktree,
-//! and reads the repository itself, so no `git` command is needed. A `path:`
-//! reference (or a bare path outside Git) would copy the whole directory.
-
 use std::path::Path;
 
 pub fn reference(directory: &Path) -> Result<String, String> {
@@ -23,7 +14,6 @@ pub fn reference(directory: &Path) -> Result<String, String> {
         ));
     }
 
-    // Characters such as spaces, `?` or `#` would change the meaning of the URL.
     let safe = text
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "._/@+~-".contains(c));

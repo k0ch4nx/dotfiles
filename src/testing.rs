@@ -1,11 +1,8 @@
-//! Helpers shared by the unit tests.
-
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
-/// A directory under the system temporary directory, removed on drop.
 pub struct TempDir(PathBuf);
 
 impl TempDir {

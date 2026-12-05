@@ -1,18 +1,11 @@
-//! The platform the tool runs on, used to gate host selection.
-
 use std::fmt;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Platform {
-    /// `std::env::consts::OS`, e.g. `macos` or `linux`.
     pub os: String,
-    /// `std::env::consts::ARCH`, e.g. `aarch64` or `x86_64`.
     pub arch: String,
-    /// Whether the Linux kernel reports itself as WSL.
     pub wsl: bool,
-    /// `ID` from `/etc/os-release` on Linux, e.g. `ubuntu`.
     pub distro: Option<String>,
-    /// Whether systemd is the running init system (`/run/systemd/system`).
     pub systemd: bool,
 }
 
@@ -59,12 +52,10 @@ impl fmt::Display for Platform {
     }
 }
 
-/// Mirrors `grep -qi microsoft /proc/sys/kernel/osrelease` in the shell steps.
 pub fn is_wsl_release(release: &str) -> bool {
     release.to_ascii_lowercase().contains("microsoft")
 }
 
-/// The `ID` field of an os-release file, without quotes.
 pub fn os_release_id(release: &str) -> Option<String> {
     release
         .lines()

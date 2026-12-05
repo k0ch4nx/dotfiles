@@ -1,9 +1,5 @@
-//! The `mkdir` lock that keeps two Minecraft updates from overlapping.
-
 use std::path::{Path, PathBuf};
 
-/// `MINECRAFT_UPDATE_LOCK`, else `RUNNER_TEMP` (CI) or the XDG state
-/// directory (elsewhere).
 pub fn lock_path(ci: bool, home: &Path, var: &dyn Fn(&str) -> Option<String>) -> PathBuf {
     let non_empty = |name: &str| var(name).filter(|value| !value.is_empty());
     if let Some(path) = non_empty("MINECRAFT_UPDATE_LOCK") {
@@ -27,7 +23,6 @@ pub struct Lock {
     owner: String,
 }
 
-/// In CI a busy lock is an error; elsewhere the update is skipped (`None`).
 fn unavailable(path: &Path, reason: &str, ci: bool) -> Result<Option<Lock>, String> {
     if ci {
         return Err(format!(
@@ -93,7 +88,6 @@ pub fn acquire(path: &Path, ci: bool) -> Result<Option<Lock>, String> {
 }
 
 impl Lock {
-    /// Removes the lock only while it still names this run as its owner.
     pub fn release(self) {
         let owner_file = self.path.join("owner");
         if owner_file.is_file() && first_line(&owner_file) == self.owner {

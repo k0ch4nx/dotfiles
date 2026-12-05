@@ -1,5 +1,3 @@
-//! Validation of host, user and step selections. Everything fails closed.
-
 use std::path::PathBuf;
 
 use crate::inventory::Host;
@@ -28,9 +26,6 @@ fn is_step_number(token: &str) -> bool {
     token.len() == 3 && token.bytes().all(|byte| byte.is_ascii_digit())
 }
 
-/// Parses `all`, step numbers, step names and number ranges such as
-/// `060-070`, separated by commas or whitespace. Returns the steps in
-/// execution order without duplicates.
 pub fn parse_selection(input: &str) -> Result<Vec<&'static Step>, String> {
     let tokens: Vec<&str> = input
         .split(|c: char| c == ',' || c.is_whitespace())
@@ -80,8 +75,6 @@ pub fn parse_selection(input: &str) -> Result<Vec<&'static Step>, String> {
         .collect())
 }
 
-/// Rejects a selection that omits a step whose shell state another selected
-/// step consumes, instead of silently adding or dropping steps.
 pub fn check_requirements(selection: &[&'static Step]) -> Result<(), String> {
     let mut problems = Vec::new();
     for step in selection {
@@ -124,7 +117,6 @@ pub fn select_host<'a>(hosts: &'a [Host], name: &str) -> Result<&'a Host, String
     }
 }
 
-/// The only selectable host, when exactly one is selectable.
 pub fn default_host(hosts: &[Host]) -> Option<&Host> {
     let mut available = hosts.iter().filter(|host| host.is_available());
     match (available.next(), available.next()) {
@@ -133,8 +125,6 @@ pub fn default_host(hosts: &[Host]) -> Option<&Host> {
     }
 }
 
-/// The activation steps run as the invoking user, so only that user's Home
-/// configuration can be selected.
 pub fn select_user(host: &Host, name: &str, current_user: Option<&str>) -> Result<String, String> {
     if !host.users.iter().any(|user| user == name) {
         return Err(format!("host {} has no user {name}", host.name));

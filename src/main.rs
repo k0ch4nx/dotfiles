@@ -1,7 +1,3 @@
-//! Dotfiles bootstrap: select a host, user and steps, then run them.
-//! `scripts/bootstrap.sh` installs Nix, makes sure the checkout exists and
-//! then builds and runs this tool.
-
 mod cli;
 mod context;
 mod exec;
@@ -27,8 +23,6 @@ use plan::Plan;
 use platform::Platform;
 use prompt::Prompt;
 
-/// The account the process runs as, from `id -un` rather than the
-/// overridable USER/LOGNAME variables.
 fn current_user() -> Option<String> {
     let output = std::process::Command::new("/usr/bin/id")
         .arg("-un")
@@ -63,8 +57,6 @@ fn dotfiles_dir(argument: Option<PathBuf>) -> Result<PathBuf, String> {
     Ok(directory)
 }
 
-/// Resolves every choice from the arguments first; anything still missing is
-/// asked through `prompt`, or defaulted only when unambiguous without one.
 fn resolve<R: BufRead, W: Write>(
     args: &Args,
     dotfiles_dir: PathBuf,
@@ -185,11 +177,6 @@ fn run(args: Args) -> Result<(), String> {
     Ok(())
 }
 
-/// `bootstrap step STEP`: one step, state from the environment (CI).
-///
-/// It skips selection, host/user validation, dependency checks and the
-/// confirmation, so it only runs under GitHub Actions; elsewhere use
-/// `scripts/bootstrap.sh --steps STEP`.
 fn run_step(step: &str, dotfiles_dir_argument: Option<PathBuf>) -> Result<(), String> {
     require_ci(std::env::var("GITHUB_ACTIONS").ok().as_deref())?;
     let selection = plan::parse_selection(step)?;
@@ -333,9 +320,6 @@ mod tests {
         );
     }
 
-    /// nix/bootstrap/package.nix copies an explicit list of source files; a
-    /// module added here without updating that list would break the Nix build.
-    /// Skipped inside the Nix build, whose source has no nix/ directory.
     #[test]
     fn nix_source_allowlist_matches_src() {
         let repository = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));

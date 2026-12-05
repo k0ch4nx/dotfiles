@@ -1,11 +1,3 @@
-//! 030: install the read-only R2 credential for the Nix daemon (formerly
-//! `scripts/steps/030-prepare-nix-cache.sh`).
-//!
-//! The cache is first opened with the write credential, so Nix can create
-//! `nix-cache-info`; only the read-only credential is persisted. In CI an
-//! unavailable cache creates `ctx.cache_disable_file` and the build
-//! continues without it.
-
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -25,7 +17,6 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
         ])
         .current_dir(&ctx.dotfiles_dir)
         .output()?;
-    // The value is interpolated into a Nix expression below.
     if system.is_empty()
         || !system
             .bytes()
@@ -78,8 +69,6 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
     let rw_file = directory.write("rw-credentials", &shared_credentials(&rw))?;
     drop((ro, rw));
 
-    // sudo drops NIX_CONFIG, and a Nix installed without nix-command enabled
-    // in /etc/nix/nix.conf would reject the root `nix store` calls below.
     let root_nix = ctx.nix_profile_bin("nix");
     if !is_executable(&root_nix) {
         return Err(format!("{} is not executable", root_nix.display()));
@@ -122,7 +111,6 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
     Ok(())
 }
 
-/// `sudo -H env AWS_SHARED_CREDENTIALS_FILE=… nix store info --store …`
 fn store_info(
     ctx: &Context,
     root_nix: &Path,
@@ -179,7 +167,6 @@ fn is_executable(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// A `0700` directory under the temporary directory, removed on drop.
 struct PrivateDir(PathBuf);
 
 impl PrivateDir {
@@ -197,7 +184,6 @@ impl PrivateDir {
                 std::process::id(),
                 COUNTER.fetch_add(1, Ordering::Relaxed)
             ));
-            // `create` fails when the path exists, so nobody else owns it.
             match std::fs::DirBuilder::new().mode(0o700).create(&path) {
                 Ok(()) => return Ok(Self(path)),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -239,9 +225,6 @@ mod tests {
     use crate::scalr::test_support as scalr_fixture;
     use crate::testing::TempDir;
 
-    /// A fake nix (eval) and sudo; `sudo env …` copies the credentials file
-    /// to `seen-credentials` and exits with the next status in
-    /// `store-statuses` (default 0).
     fn setup(temp: &TempDir, system: &str) -> Context {
         let bin = temp.path().join("bin");
         let dir = temp.path().display().to_string();
@@ -264,7 +247,6 @@ if [ "$2" = env ]; then
   ls -l "$file" >>'{dir}/modes' 2>/dev/null
   status=0
   if [ -s '{dir}/store-statuses' ]; then
-    # Builtins only: the test PATH holds just the fakes and bash.
     {{ read -r status; rest=''; while read -r l; do rest="$rest $l"; done; }} <'{dir}/store-statuses'
     printf '%s\n' $rest >'{dir}/store-statuses'
     status="${{status:-0}}"
@@ -321,7 +303,6 @@ fi"#
                 .unwrap()
                 .starts_with("-rw-------")
         );
-        // The temporary credentials are gone, and no secret reached sudo's argv.
         let installed = lines[2].split(' ').nth(3).unwrap();
         assert!(!Path::new(installed).exists());
         assert!(!log.contains(&scalr_fixture::secret_key("ro")));

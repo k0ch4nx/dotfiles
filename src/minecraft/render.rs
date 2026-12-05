@@ -1,13 +1,8 @@
-//! `loaders.nix` and `installers.nix`, generated like `write_loaders` and
-//! `write_installers` of the shell step.
-
 use std::path::Path;
 
 use super::pack::{cut, loader_pairs, read_fields, sync_pack_versions};
 use super::remote::Remote;
 
-/// The latest loader version per loader and Minecraft version. Packs are
-/// moved to the versions written.
 pub fn loaders(minecraft: &Path, remote: &dyn Remote) -> Result<String, String> {
     let mut pairs: Vec<String> = loader_pairs(minecraft)
         .iter()
@@ -141,7 +136,6 @@ fn loader_installers(
     Ok(())
 }
 
-/// The installer jar of every loader version the packs use.
 pub fn installers(minecraft: &Path, remote: &dyn Remote) -> Result<String, String> {
     let pairs = loader_pairs(minecraft);
 

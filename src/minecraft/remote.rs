@@ -1,20 +1,3 @@
-//! The external programs of the step: `curl`, `nix` and, through
-//! `nix run`, `jq` and `packwiz`.
-//!
-//! Like the shell step, a failed `curl | jq` is not an error by itself: it
-//! yields an empty value, which the callers report.
-//!
-//! Credentials: Nix authenticates to GitHub only through `access-tokens` in
-//! `NIX_CONFIG` (it never reads `GH_TOKEN`), so with a GitHub token in the
-//! context the `nix` commands get the caller's `NIX_CONFIG`, the features
-//! and `access-tokens = github.com=…` (Nix sends it to github.com only).
-//! `nix run` hands its own environment to the program it starts, so `jq` and
-//! `packwiz` run with `--unset-env-var NIX_CONFIG --unset-env-var GH_TOKEN`,
-//! which Nix applies to the program only, after fetching and building it.
-//! `curl` only reads public metadata from the Fabric, Quilt, NeoForge and
-//! Forge servers without an `Authorization` header, so it gets no token.
-//! No child gets `GH_TOKEN` or the [`WITHHELD`] credentials, even inherited.
-
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 
@@ -23,7 +6,6 @@ use crate::context::{
 };
 use crate::exec::{Cmd, NIX_FEATURES, Runner};
 
-/// The lookups the generated `loaders.nix`/`installers.nix` need.
 pub trait Remote {
     fn latest_loader_version(
         &self,
@@ -42,8 +24,6 @@ const NIXPKGS_REV_EXPR: &str = "
             lock.nodes.${root.inputs.nixpkgs}.locked.rev
         ";
 
-/// `$(...)`: stdout without trailing newlines, empty when the program could
-/// not be started.
 fn text(command: Cmd<'_>) -> String {
     match command.read() {
         Ok((_, stdout)) => stdout.trim_end_matches('\n').to_owned(),
@@ -58,12 +38,9 @@ fn usable(value: &str) -> bool {
 pub struct Tools {
     runner: Runner,
     nixpkgs_rev: String,
-    /// `NIX_CONFIG` for the `nix` commands when there is a GitHub token.
     nix_config: Option<Secret>,
 }
 
-/// Credentials no command of this step needs. They are removed from every
-/// child even when the bootstrap inherited them (least privilege).
 pub const WITHHELD: [&str; 4] = [
     SCALR_TOKEN_VAR,
     NIX_CACHE_PRIVATE_KEY_VAR,
@@ -71,8 +48,6 @@ pub const WITHHELD: [&str; 4] = [
     GITHUB_TOKEN_VAR,
 ];
 
-/// GitHub tokens are ASCII letters, digits and `_`; anything else could add
-/// directives to the line-based `NIX_CONFIG`.
 fn valid_github_token(token: &str) -> bool {
     (1..=255).contains(&token.len())
         && token
@@ -80,10 +55,6 @@ fn valid_github_token(token: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
-/// The caller's `NIX_CONFIG`, the features and the access token; `None`
-/// without a usable token (the runner then gives Nix its default). The
-/// original step fetched without authentication, so a malformed token only
-/// warns (without the value) instead of failing the update.
 fn nix_config(caller: Option<String>, token: Option<&Secret>) -> Option<Secret> {
     let token = token?;
     if !valid_github_token(token.expose()) {
@@ -103,8 +74,6 @@ fn nix_config(caller: Option<String>, token: Option<&Secret>) -> Option<Secret> 
 }
 
 impl Tools {
-    /// Commands are not traced (the script runs with `set +x`). See the
-    /// module documentation for the credentials each command gets.
     pub fn new(runner: &Runner, secrets: &Secrets, caller_nix_config: Option<String>) -> Self {
         Self {
             runner: Runner::new(runner.path(), false),
@@ -125,7 +94,6 @@ impl Tools {
         }
     }
 
-    /// Pins `nix run` to the nixpkgs revision of `flake.lock` in `repository`.
     pub fn resolve_nixpkgs_rev(&mut self, repository: &Path, ci: bool) -> Result<(), String> {
         let rev = match self
             .command("nix")
@@ -168,7 +136,6 @@ impl Tools {
             .arg("--")
     }
 
-    /// `curl … url | nixpkgs_run jq args…`
     fn fetch(&self, url: &str, jq: &[&str]) -> String {
         let json = text_raw(self.command("curl").args([
             "--fail",
@@ -233,7 +200,6 @@ impl Tools {
         }
     }
 
-    /// `nixpkgs_run packwiz args…` in `pack`, printing its combined output.
     pub fn packwiz(&self, pack: &Path, args: &[&std::ffi::OsStr]) -> Result<(), String> {
         let joined = args
             .iter()
@@ -272,7 +238,6 @@ impl Tools {
     }
 }
 
-/// Like [`text`] but keeps the bytes as they are (the `curl` side of a pipe).
 fn text_raw(command: Cmd<'_>) -> String {
     match command.read() {
         Ok((_, stdout)) => stdout,
@@ -352,7 +317,6 @@ impl Remote for Tools {
     }
 }
 
-/// The NeoForge version prefix for a Minecraft version (`1.21.1` → `21.1.`).
 pub fn neoforge_prefix(minecraft_version: &str) -> Result<String, String> {
     let numbers: Vec<&str> = minecraft_version.split('.').collect();
     let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());

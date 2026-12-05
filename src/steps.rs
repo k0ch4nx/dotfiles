@@ -1,5 +1,3 @@
-//! The fixed table of bootstrap steps, each a Rust function.
-
 mod activate;
 mod build;
 pub(crate) mod cache_push;
@@ -19,13 +17,8 @@ pub type StepFn = fn(&mut Context) -> Result<(), String>;
 pub struct Step {
     pub number: &'static str,
     pub name: &'static str,
-    /// Steps whose state (credentials, build results) this step consumes.
     pub requires: &'static [&'static str],
-    /// Commands the step runs unconditionally; checked on PATH right before
-    /// the step runs, so a missing tool fails with a clear message.
     pub commands: &'static [&'static str],
-    /// Whether the step returns early when `SKIP_UPDATES=1`, in which case
-    /// its commands are not needed.
     pub skippable: bool,
     pub run: StepFn,
 }
@@ -53,8 +46,6 @@ impl Step {
 const AUTH: &str = "020";
 const BUILD: &str = "060";
 
-/// Installing Nix (formerly step 010) is done by `scripts/bootstrap.sh`
-/// before this tool exists, so it is not selectable here.
 pub const STEPS: &[Step] = &[
     Step {
         number: AUTH,
@@ -198,7 +189,6 @@ pub fn find(number: &str) -> Option<&'static Step> {
     STEPS.iter().find(|step| step.number == number)
 }
 
-/// Runs one step after checking the commands it needs.
 pub fn run(context: &mut Context, step: &Step) -> Result<(), String> {
     if !(step.skippable && context.skip_updates) {
         for command in step.commands {

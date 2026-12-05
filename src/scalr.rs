@@ -1,13 +1,3 @@
-//! Cloudflare R2 credentials published as outputs of the `nix-cache` Scalr
-//! workspace (formerly `scripts/lib/r2-terraform-outputs.sh`).
-//!
-//! - The Scalr token reaches curl only on stdin (`--config -`), never on the
-//!   command line or on disk.
-//! - Responses stay in memory; credentials are wrapped in [`Secret`] and
-//!   never appear in error messages.
-//! - Anything unexpected fails closed: a second page, zero or several
-//!   matches, non-string or malformed values.
-
 use crate::context::{Context, Secret};
 
 const SCALR_HOST: &str = "k0ch4nx.scalr.io";
@@ -16,7 +6,6 @@ const WORKSPACE_NAME: &str = "nix-cache";
 pub const EXPECTED_S3_ENDPOINT: &str =
     "https://6118f982b348f7b37129655ee4160301.r2.cloudflarestorage.com";
 
-/// Which R2 API token to read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     ReadOnly,
@@ -35,15 +24,12 @@ impl Mode {
 #[derive(Clone, Debug)]
 pub struct R2Credentials {
     pub bucket: String,
-    /// Always [`EXPECTED_S3_ENDPOINT`].
     pub endpoint: String,
     pub access_key_id: Secret,
     pub secret_access_key: Secret,
 }
 
 impl R2Credentials {
-    /// `s3://bucket?endpoint=<host>&scheme=https&region=auto` plus `extra`
-    /// query parameters (e.g. `&priority=30`).
     pub fn cache_url(&self, extra: &str) -> String {
         let host = self
             .endpoint
@@ -56,9 +42,6 @@ impl R2Credentials {
     }
 }
 
-/// Reads the bucket, endpoint and `mode` access key from Scalr.
-///
-/// Uses `ctx.secrets.scalr_token`, decrypting it like 020 when unset.
 pub fn read_r2_outputs(ctx: &Context, mode: Mode) -> Result<R2Credentials, String> {
     let token = match &ctx.secrets.scalr_token {
         Some(token) => token.clone(),
@@ -95,7 +78,6 @@ fn read_with_token(ctx: &Context, token: &Secret, mode: Mode) -> Result<R2Creden
     credentials_from_outputs(&outputs, mode)
 }
 
-/// The curl configuration fed on stdin; it holds the token.
 fn curl_config(token: &Secret) -> Result<Secret, String> {
     let token = token.expose();
     if token.is_empty() || token.chars().any(|c| c.is_whitespace() || c.is_control()) {
@@ -147,7 +129,6 @@ fn get_json(ctx: &Context, config: &Secret, url: &str) -> Result<json::Value, St
     json::parse(body).map_err(|error| format!("Scalr API returned invalid JSON ({error}): {url}"))
 }
 
-/// The single page of a JSON:API list response.
 fn single_page<'a>(response: &'a json::Value, what: &str) -> Result<&'a [json::Value], String> {
     let response = response
         .as_object()
@@ -263,7 +244,6 @@ fn credentials_from_outputs(response: &json::Value, mode: Mode) -> Result<R2Cred
     })
 }
 
-/// `^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$`
 fn is_bucket_name(name: &str) -> bool {
     let bytes = name.as_bytes();
     let edge = |b: &u8| b.is_ascii_lowercase() || b.is_ascii_digit();
@@ -277,9 +257,6 @@ fn is_hex(value: &str, length: usize) -> bool {
     value.len() == length && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// JSON parsing with `serde_json`. Duplicate object keys are rejected (serde_json
-/// would keep the last one); serde_json already rejects trailing characters,
-/// lone surrogates, control characters in strings and nesting deeper than 128.
 pub mod json {
     use std::collections::HashSet;
     use std::fmt;
@@ -292,14 +269,11 @@ pub mod json {
         object.get(key)
     }
 
-    /// Parses `text`, failing on duplicate object keys at any depth. Error
-    /// messages never quote the input, which may hold secrets.
     pub fn parse(text: &str) -> Result<Value, String> {
         serde_json::from_str::<NoDuplicateKeys>(text).map_err(|error| error.to_string())?;
         serde_json::from_str(text).map_err(|error| error.to_string())
     }
 
-    /// Validates a JSON document without keeping it.
     struct NoDuplicateKeys;
 
     impl<'de> Deserialize<'de> for NoDuplicateKeys {
@@ -361,7 +335,6 @@ pub mod json {
 
 #[cfg(test)]
 pub mod test_support {
-    //! Fixtures for a fake `curl` that answers the two Scalr requests.
 
     use std::path::Path;
 
@@ -403,8 +376,6 @@ pub mod test_support {
         format!(r#"{{"data":[{}]}}"#, outputs.join(","))
     }
 
-    /// Installs a fake `curl` in `bin` that records its stdin config in
-    /// `log_dir/curl-config` and serves the fixtures.
     pub fn fake_curl(bin: &Path, log_dir: &Path) {
         std::fs::write(log_dir.join("workspaces.json"), workspaces_json()).unwrap();
         std::fs::write(log_dir.join("outputs.json"), outputs_json()).unwrap();
@@ -467,8 +438,6 @@ mod tests {
             parse(&test_support::workspaces_json().replace(r#""links":{"next":null}"#, links))
                 .unwrap()
         };
-        // `links` that is absent, null, not an object or without a non-null
-        // `next` means a single page.
         for links in [
             r#""links":null"#,
             r#""links":"x""#,
@@ -487,7 +456,6 @@ mod tests {
                 "{next}"
             );
         }
-        // The workspace ID must be a string.
         let numeric = parse(&test_support::workspaces_json().replace(
             &format!(r#""id":"{}""#, test_support::WORKSPACE_ID),
             r#""id":7"#,
@@ -507,7 +475,6 @@ mod tests {
             );
         }
 
-        // Outputs: the value must be a non-empty single-line string.
         let secret = test_support::secret_key("rw");
         for value in [
             "7".to_owned(),
@@ -521,8 +488,6 @@ mod tests {
             let error = credentials_from_outputs(&outputs, Mode::ReadWrite).unwrap_err();
             assert!(!error.contains(&secret), "{error}");
         }
-        // A duplicate key that would hide a second value fails before use,
-        // and the parser error does not quote the secret.
         let duplicated = test_support::outputs_json().replace(
             &format!(r#""value":"{secret}""#),
             &format!(r#""value":"{secret}","value":"{secret}""#),

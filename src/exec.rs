@@ -1,21 +1,3 @@
-//! Every external command goes through here.
-//!
-//! - Each command is traced to stderr like `set -x` (`+ prog args`).
-//! - Secrets never appear on the command line: they travel only in
-//!   environment variables or on stdin, and the trace prints them redacted.
-//! - Credentials in this process's environment are never inherited: every
-//!   name in [`INHERITED_SECRETS`] (and any `TF_TOKEN_*`) is removed from
-//!   each child unless that command passes it explicitly with
-//!   [`Cmd::secret_env`] or [`Cmd::env`]. Steps read credentials from
-//!   [`crate::context::Context`] and inject only what a command needs.
-//! - `NIX_CONFIG` may hold `access-tokens`, so the caller's value only
-//!   reaches Nix itself (`nix`, `nix-*`). Every other child gets just
-//!   [`NIX_FEATURES`], which nested Nix calls (e.g. activation scripts)
-//!   need on an install without them in `/etc/nix/nix.conf`.
-//!   `NIX_EXTRA_CONF` is for the Nix installer only and is never passed on.
-//! - Children search the runner's `PATH`, so steps see directories added
-//!   after activation and tests can substitute fake programs.
-
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -24,7 +6,6 @@ use std::process::{Command, ExitStatus, Stdio};
 
 use crate::context::Secret;
 
-/// Credentials the bootstrap (or CI) may hold in its environment.
 pub const INHERITED_SECRETS: &[&str] = &[
     "TF_TOKEN_k0ch4nx_scalr_io",
     "NIX_CACHE_PRIVATE_KEY",
@@ -37,10 +18,8 @@ pub const INHERITED_SECRETS: &[&str] = &[
     "NIX_EXTRA_CONF",
 ];
 
-/// The only Nix configuration children other than Nix itself receive.
 pub const NIX_FEATURES: &str = "extra-experimental-features = nix-command flakes";
 
-/// `nix`, `nix-env`, `nix-collect-garbage`, ... by file name.
 fn is_nix_program(program: &OsStr) -> bool {
     Path::new(program)
         .file_name()
@@ -53,12 +32,9 @@ fn is_inherited_secret(name: &OsStr) -> bool {
     INHERITED_SECRETS.contains(&name.as_ref()) || name.starts_with("TF_TOKEN_")
 }
 
-/// Where children get their environment from.
 #[derive(Clone, Debug)]
 enum Base {
-    /// This process's environment (minus credentials).
     Process,
-    /// A fixed environment, for tests that simulate an inherited one.
     #[cfg(test)]
     Fixed(Vec<(OsString, OsString)>),
 }
@@ -71,7 +47,6 @@ pub struct Runner {
 }
 
 impl Runner {
-    /// Uses the process `PATH` and traces commands.
     pub fn from_env() -> Self {
         Self::new(std::env::var_os("PATH").unwrap_or_default(), true)
     }
@@ -84,8 +59,6 @@ impl Runner {
         }
     }
 
-    /// Children start from exactly `variables` (still minus credentials)
-    /// instead of this process's environment.
     #[cfg(test)]
     pub fn with_base_environment(mut self, variables: &[(&str, &str)]) -> Self {
         self.base = Base::Fixed(
@@ -101,7 +74,6 @@ impl Runner {
         &self.path
     }
 
-    /// Puts `directories` in front of `PATH`, in the given order.
     pub fn prepend_path(&mut self, directories: &[PathBuf]) -> Result<(), String> {
         let mut entries: Vec<PathBuf> = directories.to_vec();
         entries.extend(std::env::split_paths(&self.path));
@@ -110,7 +82,6 @@ impl Runner {
         Ok(())
     }
 
-    /// The first executable named `program` on this runner's `PATH`.
     pub fn find(&self, program: &str) -> Option<PathBuf> {
         std::env::split_paths(&self.path)
             .map(|directory| directory.join(program))
@@ -150,7 +121,6 @@ enum Input {
     Secret(Secret),
 }
 
-/// A command under construction; see the module documentation.
 pub struct Cmd<'a> {
     runner: &'a Runner,
     program: OsString,
@@ -163,7 +133,6 @@ pub struct Cmd<'a> {
     stderr_null: bool,
 }
 
-/// Captured output of a command that may have failed.
 pub struct Output {
     pub status: ExitStatus,
     pub stdout: Vec<u8>,
@@ -208,7 +177,6 @@ impl<'a> Cmd<'a> {
         self
     }
 
-    /// Passes a secret in the environment; the trace shows `NAME=<redacted>`.
     pub fn secret_env(mut self, name: impl AsRef<OsStr>, value: &Secret) -> Self {
         self.envs
             .push((name.as_ref().to_owned(), EnvValue::Secret(value.clone())));
@@ -235,25 +203,21 @@ impl<'a> Cmd<'a> {
         self
     }
 
-    /// Feeds a secret on stdin; it is never traced.
     pub fn stdin_secret(mut self, secret: &Secret) -> Self {
         self.stdin = Input::Secret(secret.clone());
         self
     }
 
-    /// Discards stdout (`>/dev/null`) for `status`/`succeeds`.
     pub fn stdout_null(mut self) -> Self {
         self.stdout_null = true;
         self
     }
 
-    /// Discards stderr (`2>/dev/null`) for `status`/`succeeds`/`output`.
     pub fn stderr_null(mut self) -> Self {
         self.stderr_null = true;
         self
     }
 
-    /// The trace line, without the leading `+ `.
     pub fn display(&self) -> String {
         let mut words = Vec::new();
         for (name, value) in &self.envs {
@@ -368,8 +332,6 @@ impl<'a> Cmd<'a> {
 
         if let Some(bytes) = feed {
             let mut stdin = child.stdin.take().expect("piped stdin");
-            // A thread avoids a deadlock when the child fills its stdout
-            // before reading all of stdin.
             std::thread::spawn(move || {
                 let _ = stdin.write_all(&bytes);
             });
@@ -386,7 +348,6 @@ impl<'a> Cmd<'a> {
         }
     }
 
-    /// Runs the command; a non-zero exit is an error.
     pub fn status(self) -> Result<(), String> {
         let (status, description) = self.wait()?;
         if status.success() {
@@ -396,8 +357,6 @@ impl<'a> Cmd<'a> {
         }
     }
 
-    /// Runs the command; `Ok(false)` for a non-zero exit, `Err` only when it
-    /// cannot be started.
     pub fn succeeds(self) -> Result<bool, String> {
         Ok(self.wait()?.0.success())
     }
@@ -412,8 +371,6 @@ impl<'a> Cmd<'a> {
         Ok((status, description))
     }
 
-    /// Captures stdout as UTF-8 (stderr is inherited unless discarded); a
-    /// non-zero exit is an error.
     pub fn output(self) -> Result<String, String> {
         let stderr = Self::redirect(self.stderr_null);
         let (child, description) = self.spawn(Stdio::piped(), stderr)?;
@@ -426,8 +383,6 @@ impl<'a> Cmd<'a> {
         String::from_utf8(output.stdout).map_err(|_| format!("{description} printed invalid UTF-8"))
     }
 
-    /// Captures stdout (stderr is inherited unless discarded) without judging
-    /// the exit status, like `$(command)` inside a condition.
     pub fn read(self) -> Result<(bool, String), String> {
         let stderr = Self::redirect(self.stderr_null);
         let (child, description) = self.spawn(Stdio::piped(), stderr)?;
@@ -440,7 +395,6 @@ impl<'a> Cmd<'a> {
         ))
     }
 
-    /// Captures stdout and stderr without judging the exit status.
     pub fn capture(self) -> Result<Output, String> {
         let (child, description) = self.spawn(Stdio::piped(), Stdio::piped())?;
         let output = child
@@ -461,7 +415,6 @@ fn failure(description: &str, status: ExitStatus) -> String {
     }
 }
 
-/// Shell-style quoting for trace lines only; never used to build commands.
 fn quote(word: &OsStr) -> String {
     let word = word.to_string_lossy();
     let plain = !word.is_empty()
@@ -477,12 +430,10 @@ fn quote(word: &OsStr) -> String {
 
 #[cfg(test)]
 pub mod fake {
-    //! Fake programs for tests: each logs its arguments and stdin.
 
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
 
-    /// Writes an executable `name` into `directory` running `body` (bash).
     pub fn program(directory: &Path, name: &str, body: &str) -> PathBuf {
         std::fs::create_dir_all(directory).unwrap();
         let path = directory.join(name);
@@ -491,7 +442,6 @@ pub mod fake {
         path
     }
 
-    /// A program that appends `name arg...` to `log` and exits with `status`.
     pub fn logger(directory: &Path, name: &str, log: &Path, status: i32) -> PathBuf {
         program(
             directory,
@@ -516,7 +466,6 @@ pub mod fake {
         String::from_utf8(output.stdout).unwrap().trim().to_owned()
     }
 
-    /// A PATH holding `directory` and the directory of bash only.
     pub fn path(directory: &Path) -> String {
         let bash = bash();
         let bash_dir = Path::new(&bash).parent().unwrap();
@@ -744,7 +693,6 @@ mod tests {
             assert_eq!(read(name), format!("{NIX_FEATURES}|unset\n"), "{name}");
         }
 
-        // An explicit value (050 adds the GitHub token) replaces the default.
         let secret = Secret::new("explicit".into());
         runner
             .command("nix")
@@ -753,7 +701,6 @@ mod tests {
             .unwrap();
         assert_eq!(read("nix"), "explicit|unset\n");
 
-        // Without a caller value Nix gets the features too.
         let runner = super::Runner::new(fake::path(&bin), false).with_base_environment(&[]);
         runner.command("nix").status().unwrap();
         assert_eq!(read("nix"), format!("{NIX_FEATURES}|unset\n"));
@@ -761,8 +708,6 @@ mod tests {
 
     #[test]
     fn credentials_of_this_process_are_removed_too() {
-        // Without a fixed base the deny list applies to the real process
-        // environment; at least the fixed names are always removed.
         let temp = TempDir::new();
         let runner = runner(&temp);
         let built = runner.command("x").build();

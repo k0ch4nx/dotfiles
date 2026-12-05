@@ -32,7 +32,6 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
-      # Built once, before any step that holds credentials.
       - name: Build the bootstrap tool
         run: nix build --out-link "${RUNNER_TEMP}/bootstrap" --file ./nix/bootstrap
 
@@ -189,7 +188,6 @@ jobs:
             ./scripts/bootstrap.sh --install-nix-only
             sudo ln -s /nix/var/nix/profiles/default/bin/nix /usr/local/bin/nix
 
-      # Built once, before any step that holds credentials.
       - name: Build the bootstrap tool
         uses: Ubuntu/WSL/.github/actions/wsl-bash@f861f1083e518354e4c3637b08c0edfcf8bc3d51
         with:

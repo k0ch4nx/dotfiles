@@ -1,17 +1,9 @@
-//! State shared by the steps of one run.
-//!
-//! The shell steps used to pass state through one Bash process (exports and
-//! plain variables). Here it lives in [`Context`]; a CI job that runs a single
-//! step builds the same state from the environment variables it already sets.
-
 use std::fmt;
 use std::path::{Path, PathBuf};
 
 use crate::exec::{Cmd, Runner};
 use crate::platform::Platform;
 
-/// A secret value. `Debug` never shows it, and [`crate::exec`] only passes it
-/// to children through the environment or stdin.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Secret(String);
 
@@ -31,14 +23,10 @@ impl fmt::Debug for Secret {
     }
 }
 
-/// Credentials produced by 020 (or provided by CI).
 #[derive(Clone, Debug, Default)]
 pub struct Secrets {
-    /// `TF_TOKEN_k0ch4nx_scalr_io`
     pub scalr_token: Option<Secret>,
-    /// `NIX_CACHE_PRIVATE_KEY`; dropped after 081 like `unset` did.
     pub nix_cache_private_key: Option<Secret>,
-    /// `GH_TOKEN`
     pub github_token: Option<Secret>,
 }
 
@@ -46,12 +34,10 @@ pub const SCALR_TOKEN_VAR: &str = "TF_TOKEN_k0ch4nx_scalr_io";
 pub const NIX_CACHE_PRIVATE_KEY_VAR: &str = "NIX_CACHE_PRIVATE_KEY";
 pub const GITHUB_TOKEN_VAR: &str = "GH_TOKEN";
 
-/// A validated `/nix/store/<hash>-<name>` path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StorePath(PathBuf);
 
 impl StorePath {
-    /// Mirrors `^/nix/store/[0-9a-z]{32}-[^/]+$` from the shell steps.
     pub fn parse(value: &str) -> Result<Self, String> {
         let invalid = || format!("not a Nix store path: {value:?}");
         let name = value.strip_prefix("/nix/store/").ok_or_else(invalid)?;
@@ -70,7 +56,6 @@ impl StorePath {
         }
     }
 
-    /// For tests that need a result outside the real store.
     #[cfg(test)]
     pub fn unchecked(path: impl Into<PathBuf>) -> Self {
         Self(path.into())
@@ -81,7 +66,6 @@ impl StorePath {
     }
 }
 
-/// Outputs of 060, consumed by 070 (`DOTFILES_{SYSTEM,HOME}_RESULT`).
 #[derive(Clone, Debug, Default)]
 pub struct Results {
     pub system: Option<StorePath>,
@@ -91,29 +75,21 @@ pub struct Results {
 #[derive(Debug)]
 pub struct Context {
     pub dotfiles_dir: PathBuf,
-    /// `DOTFILES_HOST`
     pub host: Option<String>,
-    /// `DOTFILES_USER`
     pub user: Option<String>,
     pub home: PathBuf,
     pub platform: Platform,
-    /// `GITHUB_ACTIONS=true`
     pub ci: bool,
-    /// `SKIP_UPDATES=1`
     pub skip_updates: bool,
     pub secrets: Secrets,
     pub results: Results,
-    /// `NIX_CACHE_CLOSURE_FILE`
     pub closure_file: Option<PathBuf>,
-    /// `NIX_CACHE_DISABLE_FILE` (default `/tmp/dotfiles-disable-r2-cache`)
     pub cache_disable_file: PathBuf,
-    /// `/nix/var/nix/profiles/default`, home of the root-run Nix tools.
     pub nix_profile: PathBuf,
     pub runner: Runner,
 }
 
 impl Context {
-    /// Builds the context from environment variables looked up by `var`.
     pub fn from_vars(
         dotfiles_dir: PathBuf,
         platform: Platform,
@@ -186,7 +162,6 @@ impl Context {
         self.platform.os == "linux"
     }
 
-    /// A program from the root Nix profile, e.g. `nix-collect-garbage`.
     pub fn nix_profile_bin(&self, program: &str) -> PathBuf {
         self.nix_profile.join("bin").join(program)
     }
@@ -207,8 +182,6 @@ pub mod test_support {
         }
     }
 
-    /// A context whose children see only `temp/bin` and bash on PATH, with
-    /// the root Nix profile at `temp/profile`.
     pub fn context(temp: &TempDir, os: &str) -> Context {
         let runner = Runner::new(crate::exec::fake::path(&temp.path().join("bin")), false);
         let home = temp.path().join("home");

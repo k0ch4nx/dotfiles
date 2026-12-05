@@ -1,19 +1,13 @@
-//! Hosts and users discovered from `nix/hosts/<host>/users/<user>`.
-
 use std::path::Path;
 
 use crate::platform::Platform;
 
-/// Platform requirements of the hosts that `configurationBuilds` can build.
-/// Hosts without an entry are never selectable.
 pub struct HostSpec {
     pub name: &'static str,
     pub os: &'static str,
     pub arch: &'static str,
     pub wsl: bool,
-    /// Required `/etc/os-release` `ID`, if any.
     pub distro: Option<&'static str>,
-    /// Whether systemd must be running (the Nix daemon is managed by it).
     pub systemd: bool,
 }
 
@@ -40,7 +34,6 @@ pub const HOST_SPECS: &[HostSpec] = &[
 pub struct Host {
     pub name: String,
     pub users: Vec<String>,
-    /// Why the host cannot be selected on this platform, if it cannot.
     pub unavailable: Option<String>,
 }
 

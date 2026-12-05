@@ -1,14 +1,9 @@
-//! 060: build the host configuration and record the results for 070, and
-//! the closure manifest for 080/081 when `NIX_CACHE_CLOSURE_FILE` is set.
-
 use std::io::Write;
 use std::path::Path;
 
 use crate::context::{Context, StorePath};
 use crate::flake;
 
-/// Substituters of `nix/r2-cache.nix` without the `s3://` (R2) ones, used
-/// when 030 disabled the R2 cache.
 const FALLBACK_SUBSTITUTERS_EXPR: &str = r#"
                     let
                       cache = import (
@@ -85,8 +80,6 @@ pub fn run(context: &mut Context) -> Result<(), String> {
     Ok(())
 }
 
-/// `nix path-info --recursive | LC_ALL=C sort -u`, written atomically next to
-/// the destination.
 fn write_closure(
     context: &Context,
     closure_file: &Path,
@@ -175,8 +168,6 @@ mod tests {
     const SYSTEM: &str = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-system";
     const HOME: &str = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-home";
 
-    /// A fake nix: `build` prints a result per output, `eval` prints
-    /// substituters, `path-info` prints an unsorted closure with duplicates.
     fn setup(os: &str, build_output: Option<&str>) -> (TempDir, Context) {
         let temp = TempDir::new();
         let log = temp.path().join("log");

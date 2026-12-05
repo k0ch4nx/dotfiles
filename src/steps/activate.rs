@@ -1,6 +1,3 @@
-//! 070: activate the configuration built by 060, then make the activated
-//! generation's packages visible to the steps that follow in this run.
-
 use std::path::PathBuf;
 
 use crate::context::{Context, StorePath};
@@ -50,8 +47,6 @@ pub fn run(context: &mut Context) -> Result<(), String> {
     use_activated_profiles(context, &system)
 }
 
-/// Every `secrets/env/*.age` must be live as a symlink to a regular file in
-/// `~/.config/zsh/env/` after a Darwin activation.
 fn assert_agenix_env_files_live(context: &Context) -> Result<(), String> {
     let directory = context.dotfiles_dir.join("secrets/env");
     let mut names = Vec::new();
@@ -87,12 +82,6 @@ fn assert_agenix_env_files_live(context: &Context) -> Result<(), String> {
     Ok(())
 }
 
-/// Activation does not change this process's PATH, so tools it just
-/// installed (nvim, rustup, ...) would stay invisible to later steps. Put
-/// the activated generation's own package directories first: the nix-darwin
-/// system's per-user profile (home-manager `useUserPackages`) and system
-/// packages, or the standalone home-manager generation's `home-path`. No
-/// shell init files are read.
 fn use_activated_profiles(context: &mut Context, system: &StorePath) -> Result<(), String> {
     let directories: Vec<PathBuf> = if context.is_darwin() {
         let user = context.require_user()?;

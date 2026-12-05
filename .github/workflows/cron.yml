@@ -64,7 +64,6 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
-      # Built once, before any step that holds credentials.
       - name: Build the bootstrap tool
         run: nix build --out-link "${RUNNER_TEMP}/bootstrap" --file ./nix/bootstrap
 
