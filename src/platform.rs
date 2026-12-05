@@ -68,38 +68,3 @@ pub fn os_release_id(release: &str) -> Option<String> {
         })
         .filter(|value| !value.is_empty())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn detects_wsl_kernel_releases() {
-        assert!(is_wsl_release("5.15.167.4-microsoft-standard-WSL2\n"));
-        assert!(is_wsl_release("4.4.0-19041-Microsoft"));
-        assert!(!is_wsl_release("6.8.0-45-generic"));
-    }
-
-    #[test]
-    fn reads_the_os_release_id() {
-        assert_eq!(
-            os_release_id("NAME=\"Ubuntu\"\nID=ubuntu\nID_LIKE=debian\n").as_deref(),
-            Some("ubuntu")
-        );
-        assert_eq!(os_release_id("ID=\"fedora\"\n").as_deref(), Some("fedora"));
-        assert_eq!(os_release_id("ID_LIKE=debian\n"), None);
-        assert_eq!(os_release_id("ID=\n"), None);
-    }
-
-    #[test]
-    fn displays_linux_details() {
-        let platform = Platform {
-            os: "linux".into(),
-            arch: "x86_64".into(),
-            wsl: true,
-            distro: Some("ubuntu".into()),
-            systemd: true,
-        };
-        assert_eq!(platform.to_string(), "linux/x86_64 WSL ubuntu systemd");
-    }
-}

@@ -35,7 +35,6 @@ let
     "steps/os_update.rs"
     "steps/secrets.rs"
     "steps/tools.rs"
-    "testing.rs"
   ];
 
   copy =
