@@ -12,13 +12,34 @@
 let
   sourceFiles = [
     "cli.rs"
+    "context.rs"
+    "exec.rs"
+    "flake.rs"
     "inventory.rs"
     "main.rs"
+    "minecraft/lock.rs"
+    "minecraft/mod.rs"
+    "minecraft/pack.rs"
+    "minecraft/publish.rs"
+    "minecraft/remote.rs"
+    "minecraft/render.rs"
+    "minecraft/tree.rs"
     "plan.rs"
     "platform.rs"
     "prompt.rs"
-    "script.rs"
+    "scalr.rs"
     "steps.rs"
+    "steps/activate.rs"
+    "steps/build.rs"
+    "steps/cache_push.rs"
+    "steps/cache_touch.rs"
+    "steps/flake_lock.rs"
+    "steps/gc.rs"
+    "steps/neovim.rs"
+    "steps/nix_cache.rs"
+    "steps/os_update.rs"
+    "steps/secrets.rs"
+    "steps/tools.rs"
     "testing.rs"
   ];
 
@@ -43,7 +64,8 @@ rustPlatform.buildRustPackage {
     cp ${cargoToml} "$out/Cargo.toml"
     cp ${cargoLock} "$out/Cargo.lock"
     ${lib.concatMapStrings (file: ''
-      cp ${copy "bootstrap-${file}" "src/${file}"} "$out/src/${file}"
+      mkdir -p "$(dirname "$out/src/${file}")"
+      cp ${copy "bootstrap-${builtins.replaceStrings [ "/" ] [ "-" ] file}" "src/${file}"} "$out/src/${file}"
     '') sourceFiles}
   '';
 

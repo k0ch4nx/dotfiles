@@ -4,9 +4,16 @@ use std::path::PathBuf;
 
 pub const USAGE: &str = "\
 Usage: bootstrap [OPTIONS]
+       bootstrap step STEP [--dotfiles-dir DIR]
 
-Select a host, user and steps, then source the selected scripts/steps/*.sh
-files into one Bash process. Missing choices are asked on the terminal.
+Select a host, user and steps, then run the selected steps in order in this
+process. Missing choices are asked on the terminal.
+
+`step` runs one step (number or name) without selection or dependency
+checks, taking its inputs from the environment variables the shell steps
+used (DOTFILES_DIR, DOTFILES_HOST, DOTFILES_USER, DOTFILES_*_RESULT,
+NIX_CACHE_CLOSURE_FILE, credentials, GITHUB_ACTIONS, SKIP_UPDATES). It only
+runs when GITHUB_ACTIONS=true.
 
 Options:
   --dotfiles-dir DIR   dotfiles checkout (default: $DOTFILES_DIR)
@@ -17,9 +24,9 @@ Options:
                        unambiguous (the steps themselves may still ask for
                        sudo passwords, YubiKey PIN/touch and similar input)
   --yes                skip the final confirmation
-  --dry-run            print the plan and the generated script without running
-                       any step (scripts/bootstrap.sh may already have
-                       installed Nix, cloned the checkout and built this tool)
+  --dry-run            print the plan without running any step
+                       (scripts/bootstrap.sh may already have installed Nix,
+                       cloned the checkout and built this tool)
   --list               list hosts and steps, then exit
   -h, --help           show this help
 ";
@@ -35,6 +42,68 @@ pub struct Args {
     pub dry_run: bool,
     pub list: bool,
     pub help: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Invocation {
+    Select(Args),
+    Step {
+        step: String,
+        dotfiles_dir: Option<PathBuf>,
+        help: bool,
+    },
+}
+
+pub fn parse_invocation(arguments: impl IntoIterator<Item = String>) -> Result<Invocation, String> {
+    let mut arguments = arguments.into_iter().peekable();
+    if arguments.peek().map(String::as_str) != Some("step") {
+        return parse(arguments).map(Invocation::Select);
+    }
+    arguments.next();
+
+    let mut step = None;
+    let mut dotfiles_dir = None;
+    let mut help = false;
+    while let Some(argument) = arguments.next() {
+        let (flag, inline) = match argument.split_once('=') {
+            Some((flag, value)) if flag.starts_with("--") => {
+                (flag.to_owned(), Some(value.to_owned()))
+            }
+            _ => (argument, None),
+        };
+        match flag.as_str() {
+            "--dotfiles-dir" => {
+                if dotfiles_dir.is_some() {
+                    return Err("--dotfiles-dir was given more than once".to_owned());
+                }
+                let value = match inline {
+                    Some(value) => value,
+                    None => arguments.next().ok_or("--dotfiles-dir requires a value")?,
+                };
+                if value.is_empty() {
+                    return Err("--dotfiles-dir requires a non-empty value".to_owned());
+                }
+                dotfiles_dir = Some(PathBuf::from(value));
+            }
+            "--help" | "-h" if inline.is_none() => help = true,
+            _ if !flag.starts_with('-') && inline.is_none() && step.is_none() => step = Some(flag),
+            _ => return Err(format!("unexpected argument: {flag}")),
+        }
+    }
+
+    match (step, help) {
+        (Some(step), _) => Ok(Invocation::Step {
+            step,
+            dotfiles_dir,
+            help,
+        }),
+        (None, true) => Ok(Invocation::Step {
+            step: String::new(),
+            dotfiles_dir,
+            help,
+        }),
+        (None, false) => Err("step requires a step number or name".to_owned()),
+    }
 }
 
 pub fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Args, String> {
@@ -149,6 +218,44 @@ mod tests {
     fn steps_value_may_contain_spaces() {
         let args = parse_strs(&["--steps", "020 030"]).unwrap();
         assert_eq!(args.steps.as_deref(), Some("020 030"));
+    }
+
+    fn invocation(arguments: &[&str]) -> Result<Invocation, String> {
+        parse_invocation(arguments.iter().map(|argument| argument.to_string()))
+    }
+
+    #[test]
+    fn parses_the_step_subcommand() {
+        assert_eq!(
+            invocation(&["step", "060", "--dotfiles-dir=/d"]).unwrap(),
+            Invocation::Step {
+                step: "060".into(),
+                dotfiles_dir: Some("/d".into()),
+                help: false
+            }
+        );
+        assert!(matches!(
+            invocation(&["--host", "x"]).unwrap(),
+            Invocation::Select(_)
+        ));
+        assert!(invocation(&["step"]).is_err());
+        assert!(invocation(&["step", "060", "070"]).is_err());
+        assert!(invocation(&["step", "060", "--host", "x"]).is_err());
+        assert!(
+            invocation(&[
+                "step",
+                "060",
+                "--dotfiles-dir",
+                "/a",
+                "--dotfiles-dir",
+                "/b"
+            ])
+            .is_err()
+        );
+        assert!(matches!(
+            invocation(&["step", "--help"]).unwrap(),
+            Invocation::Step { help: true, .. }
+        ));
     }
 
     #[test]

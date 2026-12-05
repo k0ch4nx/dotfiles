@@ -1,29 +1,50 @@
-//! The fixed table of bootstrap steps under `scripts/steps/`.
-//!
-//! Only steps listed here can ever be sourced, so the generated script never
-//! contains user-provided text.
+//! The fixed table of bootstrap steps, each a Rust function.
 
-use std::path::Path;
+mod activate;
+mod build;
+pub(crate) mod cache_push;
+mod cache_touch;
+mod flake_lock;
+mod gc;
+mod neovim;
+mod nix_cache;
+mod os_update;
+pub(crate) mod secrets;
+mod tools;
 
-#[derive(Debug, PartialEq, Eq)]
+use crate::context::Context;
+
+pub type StepFn = fn(&mut Context) -> Result<(), String>;
+
 pub struct Step {
     pub number: &'static str,
     pub name: &'static str,
-    /// Steps whose shell state (exports, variables) this step consumes.
+    /// Steps whose state (credentials, build results) this step consumes.
     pub requires: &'static [&'static str],
     /// Commands the step runs unconditionally; checked on PATH right before
-    /// the step is sourced, so a missing tool fails with a clear message.
+    /// the step runs, so a missing tool fails with a clear message.
     pub commands: &'static [&'static str],
     /// Whether the step returns early when `SKIP_UPDATES=1`, in which case
     /// its commands are not needed.
     pub skippable: bool,
+    pub run: StepFn,
 }
 
-impl Step {
-    pub fn file_name(&self) -> String {
-        format!("{}-{}.sh", self.number, self.name)
+impl std::fmt::Debug for Step {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.label())
     }
+}
 
+impl PartialEq for Step {
+    fn eq(&self, other: &Self) -> bool {
+        self.number == other.number
+    }
+}
+
+impl Eq for Step {}
+
+impl Step {
     pub fn label(&self) -> String {
         format!("{} {}", self.number, self.name)
     }
@@ -32,8 +53,8 @@ impl Step {
 const AUTH: &str = "020";
 const BUILD: &str = "060";
 
-/// `010-install-nix.sh` is run by `scripts/bootstrap.sh` before this tool
-/// exists, so it is not selectable here.
+/// Installing Nix (formerly step 010) is done by `scripts/bootstrap.sh`
+/// before this tool exists, so it is not selectable here.
 pub const STEPS: &[Step] = &[
     Step {
         number: AUTH,
@@ -41,6 +62,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &[],
         skippable: false,
+        run: secrets::run,
     },
     Step {
         number: "030",
@@ -48,6 +70,7 @@ pub const STEPS: &[Step] = &[
         requires: &[AUTH],
         commands: &[],
         skippable: false,
+        run: nix_cache::run,
     },
     Step {
         number: "040",
@@ -55,6 +78,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &[],
         skippable: false,
+        run: crate::minecraft::run,
     },
     Step {
         number: "050",
@@ -62,6 +86,7 @@ pub const STEPS: &[Step] = &[
         requires: &[AUTH],
         commands: &[],
         skippable: false,
+        run: flake_lock::run,
     },
     Step {
         number: BUILD,
@@ -69,6 +94,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &[],
         skippable: false,
+        run: build::run,
     },
     Step {
         number: "070",
@@ -76,6 +102,7 @@ pub const STEPS: &[Step] = &[
         requires: &[BUILD],
         commands: &[],
         skippable: false,
+        run: activate::run,
     },
     Step {
         number: "080",
@@ -83,6 +110,7 @@ pub const STEPS: &[Step] = &[
         requires: &[AUTH],
         commands: &[],
         skippable: false,
+        run: cache_push::run,
     },
     Step {
         number: "081",
@@ -90,6 +118,7 @@ pub const STEPS: &[Step] = &[
         requires: &[AUTH],
         commands: &[],
         skippable: false,
+        run: cache_touch::run,
     },
     Step {
         number: "090",
@@ -97,6 +126,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &["rustup"],
         skippable: true,
+        run: tools::update_rust,
     },
     Step {
         number: "100",
@@ -104,6 +134,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &["nvim"],
         skippable: true,
+        run: neovim::update_plugins,
     },
     Step {
         number: "110",
@@ -111,6 +142,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &["nvim"],
         skippable: false,
+        run: neovim::install_treesitter_parsers,
     },
     Step {
         number: "120",
@@ -118,6 +150,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &["nvim"],
         skippable: true,
+        run: neovim::update_treesitter_parsers,
     },
     Step {
         number: "130",
@@ -125,6 +158,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &["nvim"],
         skippable: true,
+        run: neovim::update_codediff,
     },
     Step {
         number: "140",
@@ -132,6 +166,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &[],
         skippable: false,
+        run: tools::update_opencode_plugins,
     },
     Step {
         number: "150",
@@ -139,6 +174,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &[],
         skippable: false,
+        run: os_update::update_macos,
     },
     Step {
         number: "160",
@@ -146,6 +182,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &[],
         skippable: false,
+        run: os_update::update_ubuntu,
     },
     Step {
         number: "170",
@@ -153,6 +190,7 @@ pub const STEPS: &[Step] = &[
         requires: &[],
         commands: &[],
         skippable: false,
+        run: gc::run,
     },
 ];
 
@@ -160,24 +198,20 @@ pub fn find(number: &str) -> Option<&'static Step> {
     STEPS.iter().find(|step| step.number == number)
 }
 
-/// Fails when the checkout does not provide a step file this tool expects.
-pub fn check_files(dotfiles_dir: &Path) -> Result<(), String> {
-    let directory = dotfiles_dir.join("scripts/steps");
-    let missing: Vec<String> = STEPS
-        .iter()
-        .map(Step::file_name)
-        .filter(|file| !directory.join(file).is_file())
-        .collect();
-
-    if missing.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "{} is missing step files: {}",
-            directory.display(),
-            missing.join(", ")
-        ))
+/// Runs one step after checking the commands it needs.
+pub fn run(context: &mut Context, step: &Step) -> Result<(), String> {
+    if !(step.skippable && context.skip_updates) {
+        for command in step.commands {
+            if context.runner.find(command).is_none() {
+                return Err(format!(
+                    "step {} requires {command}, which is not on PATH",
+                    step.label()
+                ));
+            }
+        }
     }
+
+    (step.run)(context).map_err(|error| format!("step {} failed: {error}", step.label()))
 }
 
 #[cfg(test)]
@@ -216,20 +250,31 @@ mod tests {
         }
     }
 
-    #[test]
-    fn file_names_match_the_repository_layout() {
-        let repository = Path::new(env!("CARGO_MANIFEST_DIR"));
-        if repository.join("scripts/steps").is_dir() {
-            check_files(repository).unwrap();
-        }
+    fn noop(_: &mut Context) -> Result<(), String> {
+        Ok(())
     }
 
     #[test]
-    fn missing_step_files_fail_closed() {
+    fn missing_commands_fail_before_the_step_unless_skipped() {
         let temp = TempDir::new();
-        std::fs::create_dir_all(temp.path().join("scripts/steps")).unwrap();
-        let error = check_files(temp.path()).unwrap_err();
-        assert!(error.contains("020-prepare-terraform-auth.sh"));
-        assert!(error.contains("170-collect-nix-garbage.sh"));
+        let mut context = crate::context::test_support::context(&temp, "macos");
+        let step = Step {
+            number: "100",
+            name: "fake",
+            requires: &[],
+            commands: &["nvim"],
+            skippable: true,
+            run: noop,
+        };
+        assert_eq!(
+            run(&mut context, &step).unwrap_err(),
+            "step 100 fake requires nvim, which is not on PATH"
+        );
+        context.skip_updates = true;
+        run(&mut context, &step).unwrap();
+
+        crate::exec::fake::program(&temp.path().join("bin"), "nvim", "true");
+        context.skip_updates = false;
+        run(&mut context, &step).unwrap();
     }
 }

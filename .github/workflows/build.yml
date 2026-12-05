@@ -32,18 +32,22 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
+      # Built once, before any step that holds credentials.
+      - name: Build the bootstrap tool
+        run: nix build --out-link "${RUNNER_TEMP}/bootstrap" --file ./nix/bootstrap
+
       - name: Prepare the Nix cache
         env:
           DOTFILES_DIR: ${{ github.workspace }}
           TF_TOKEN_k0ch4nx_scalr_io: ${{ secrets.SCALR_TOKEN }}
-        run: ./scripts/steps/030-prepare-nix-cache.sh
+        run: '"${RUNNER_TEMP}/bootstrap/bin/bootstrap" step 030'
 
       - name: Build the configuration
         env:
           DOTFILES_DIR: ${{ github.workspace }}
           DOTFILES_HOST: macbook-pro
           NIX_CACHE_CLOSURE_FILE: ${{ runner.temp }}/nix-cache-closure
-        run: ./scripts/steps/060-build-nix-configuration.sh
+        run: '"${RUNNER_TEMP}/bootstrap/bin/bootstrap" step 060'
 
       - name: Prepare the CI signing key
         if: &main-only >-
@@ -64,12 +68,12 @@ jobs:
           DOTFILES_DIR: ${{ github.workspace }}
           NIX_CACHE_CLOSURE_FILE: ${{ runner.temp }}/nix-cache-closure
           TF_TOKEN_k0ch4nx_scalr_io: ${{ secrets.SCALR_TOKEN }}
-        run: ./scripts/steps/080-push-nix-cache.sh
+        run: '"${RUNNER_TEMP}/bootstrap/bin/bootstrap" step 080'
 
       - name: Touch the cache
         if: *main-only
         env: *r2-env-darwin
-        run: ./scripts/steps/081-touch-nix-cache.sh
+        run: '"${RUNNER_TEMP}/bootstrap/bin/bootstrap" step 081'
 
   ubuntu-wsl:
     name: Ubuntu WSL
@@ -182,8 +186,16 @@ jobs:
           distro: Ubuntu
           working-dir: /tmp/dotfiles
           exec: |
-            ./scripts/steps/010-install-nix.sh
+            ./scripts/bootstrap.sh --install-nix-only
             sudo ln -s /nix/var/nix/profiles/default/bin/nix /usr/local/bin/nix
+
+      # Built once, before any step that holds credentials.
+      - name: Build the bootstrap tool
+        uses: Ubuntu/WSL/.github/actions/wsl-bash@f861f1083e518354e4c3637b08c0edfcf8bc3d51
+        with:
+          distro: Ubuntu
+          working-dir: /tmp/dotfiles
+          exec: nix build --out-link /tmp/dotfiles-bootstrap --file ./nix/bootstrap
 
       - name: Prepare the Nix cache
         uses: Ubuntu/WSL/.github/actions/wsl-bash@f861f1083e518354e4c3637b08c0edfcf8bc3d51
@@ -192,14 +204,14 @@ jobs:
         with:
           distro: Ubuntu
           working-dir: /tmp/dotfiles
-          exec: ./scripts/steps/030-prepare-nix-cache.sh
+          exec: /tmp/dotfiles-bootstrap/bin/bootstrap step 030
 
       - name: Build the configuration
         uses: Ubuntu/WSL/.github/actions/wsl-bash@f861f1083e518354e4c3637b08c0edfcf8bc3d51
         with:
           distro: Ubuntu
           working-dir: /tmp/dotfiles
-          exec: ./scripts/steps/060-build-nix-configuration.sh
+          exec: /tmp/dotfiles-bootstrap/bin/bootstrap step 060
 
       - name: Prepare the CI signing key
         if: *main-only
@@ -223,7 +235,7 @@ jobs:
         with:
           distro: Ubuntu
           working-dir: /tmp/dotfiles
-          exec: ./scripts/steps/080-push-nix-cache.sh
+          exec: /tmp/dotfiles-bootstrap/bin/bootstrap step 080
 
       - name: Touch the cache
         if: *main-only
@@ -232,4 +244,4 @@ jobs:
         with:
           distro: Ubuntu
           working-dir: /tmp/dotfiles
-          exec: ./scripts/steps/081-touch-nix-cache.sh
+          exec: /tmp/dotfiles-bootstrap/bin/bootstrap step 081

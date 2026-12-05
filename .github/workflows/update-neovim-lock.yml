@@ -64,6 +64,10 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
+      # Built once, before any step that holds credentials.
+      - name: Build the bootstrap tool
+        run: nix build --out-link "${RUNNER_TEMP}/bootstrap" --file ./nix/bootstrap
+
       - name: Install Neovim (home-manager wrapper)
         run: |
           nvim_path="$(nix build --no-link --print-out-paths \
@@ -160,7 +164,7 @@ jobs:
             # only updated after a successful sync.
             cp "${checkout_lockfile}" "${config_lockfile}"
 
-            ./scripts/steps/100-update-neovim-plugins.sh
+            "${RUNNER_TEMP}/bootstrap/bin/bootstrap" step 100 --dotfiles-dir "${GITHUB_WORKSPACE}"
 
             unexpected_paths="$(
               git diff --name-only \

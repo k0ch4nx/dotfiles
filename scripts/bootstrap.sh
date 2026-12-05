@@ -7,7 +7,7 @@ function is_checkout() {
 
     [[ -e "${root}/.git" &&
         -f "${root}/flake.nix" &&
-        -f "${root}/scripts/steps/010-install-nix.sh" ]]
+        -f "${root}/scripts/bootstrap.sh" ]]
 }
 
 function checkout_root() {
@@ -27,11 +27,14 @@ function checkout_root() {
 # when the selection is cancelled: Nix may be installed, the checkout cloned
 # and the tool built.
 
+readonly NIX_FEATURES='extra-experimental-features = nix-command flakes'
+
 # A fresh Nix install enables no experimental features, but the bootstrap and
-# its steps use nix-command and flakes. NIX_EXTRA_CONF makes the installer
-# persist them in /etc/nix/nix.conf (also read by the root `nix` the steps run
-# through sudo); NIX_CONFIG covers the user's commands on an existing install.
-# Tracing stays off so values already present in either are not printed.
+# its steps use nix-command and flakes. NIX_CONFIG gets them for this run; the
+# installer persists them through NIX_EXTRA_CONF (see install_nix). A caller's
+# NIX_EXTRA_CONF is dropped so nothing else (an access token, say) is written
+# to /etc/nix/nix.conf; the tool never passes NIX_EXTRA_CONF on, and passes
+# NIX_CONFIG only to Nix itself. Tracing stays off so neither value is printed.
 function enable_nix_features() {
     local restore_xtrace='false'
     if [[ "$-" == *x* ]]; then
@@ -39,18 +42,15 @@ function enable_nix_features() {
         set +x
     fi
 
-    local -r features='extra-experimental-features = nix-command flakes'
-
-    if [[ -n "${NIX_EXTRA_CONF:-}" ]]; then
-        NIX_EXTRA_CONF+=$'\n'
+    if [[ -n "${NIX_EXTRA_CONF+x}" ]]; then
+        printf 'Ignoring NIX_EXTRA_CONF; the installer only gets: %s\n' "${NIX_FEATURES}" >&2
+        unset NIX_EXTRA_CONF
     fi
-    NIX_EXTRA_CONF+="${features}"
-    export NIX_EXTRA_CONF
 
     if [[ -n "${NIX_CONFIG:-}" ]]; then
         NIX_CONFIG+=$'\n'
     fi
-    NIX_CONFIG+="${features}"
+    NIX_CONFIG+="${NIX_FEATURES}"
     export NIX_CONFIG
 
     if [[ "${restore_xtrace}" == 'true' ]]; then
@@ -58,8 +58,56 @@ function enable_nix_features() {
     fi
 }
 
+# Installs Nix unless it is already available. Neither curl nor the
+# installer sees the caller's NIX_CONFIG (it may hold access tokens); proxy
+# and CA settings such as HTTPS_PROXY or SSL_CERT_FILE pass through.
+function install_nix() {
+    local profile='/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh'
+
+    if [[ -r "${profile}" ]]; then
+        # shellcheck disable=SC1090
+        source "${profile}"
+    fi
+
+    if command -v nix >/dev/null 2>&1; then
+        return
+    fi
+
+    case "$(uname -s)" in
+    Darwin)
+        env -u NIX_CONFIG -u NIX_EXTRA_CONF curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install |
+            env -u NIX_CONFIG NIX_EXTRA_CONF="${NIX_FEATURES}" sh -s -- --yes
+        ;;
+    Linux)
+        env -u NIX_CONFIG -u NIX_EXTRA_CONF curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install |
+            env -u NIX_CONFIG NIX_EXTRA_CONF="${NIX_FEATURES}" sh -s -- --daemon --yes
+        ;;
+    *)
+        return 1
+        ;;
+    esac
+
+    if [[ -r "${profile}" ]]; then
+        # shellcheck disable=SC1090
+        source "${profile}"
+    fi
+
+    if ! command -v nix >/dev/null 2>&1; then
+        printf 'Nix was installed, but the nix command is unavailable\n' >&2
+        return 1
+    fi
+}
+
 function main() {
     local -r repository_owner='k0ch4nx'
+
+    # --install-nix-only (only as the sole argument) stops after installing
+    # Nix; CI uses it to prepare a fresh WSL distribution.
+    local install_nix_only='false'
+    if [[ "$#" -eq 1 && "$1" == '--install-nix-only' ]]; then
+        install_nix_only='true'
+        shift
+    fi
 
     case "$(uname -s)" in
     Darwin)
@@ -100,31 +148,18 @@ function main() {
 
     export GHQ_ROOT
 
+    enable_nix_features
+    install_nix
+
+    if [[ "${install_nix_only}" == 'true' ]]; then
+        return 0
+    fi
+
     if ! DOTFILES_DIR="$(checkout_root)"; then
         DOTFILES_DIR="${GHQ_ROOT}/github.com/${repository_owner}/dotfiles"
     fi
     readonly DOTFILES_DIR
     export DOTFILES_DIR
-
-    enable_nix_features
-
-    # Trust boundary: a local 010 is sourced before Git can be checked (git
-    # may not exist until Nix does). Only the checkout containing this script
-    # or the fixed ghq path is used, and is_checkout only looks at files, so
-    # this trusts that directory as much as running this script from it. The
-    # Git root check below happens afterwards and does not vouch for 010.
-    if is_checkout "${DOTFILES_DIR}"; then
-        source "${DOTFILES_DIR}/scripts/steps/010-install-nix.sh"
-    else
-        # Download completely before sourcing, so a failed download stops
-        # here instead of sourcing an empty or partial script.
-        local install_nix
-        install_nix="$(curl -fsSL "https://github.com/${repository_owner}/dotfiles/raw/refs/heads/main/scripts/steps/010-install-nix.sh")"
-        [[ -n "${install_nix}" ]] || return 1
-
-        # shellcheck disable=SC1090
-        source <(printf '%s\n' "${install_nix}")
-    fi
 
     # Git comes from nixpkgs: a fresh macOS has only the Command Line Tools
     # stub at /usr/bin/git.
@@ -134,6 +169,7 @@ function main() {
             nixpkgs#ghq \
             nixpkgs#git \
             --command \
+            env -u NIX_CONFIG \
             ghq \
             get \
             "https://github.com/${repository_owner}/dotfiles.git"
@@ -145,6 +181,7 @@ function main() {
             shell \
             nixpkgs#git \
             --command \
+            env -u NIX_CONFIG \
             git \
             -C "${DOTFILES_DIR}" \
             rev-parse \

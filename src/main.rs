@@ -1,20 +1,23 @@
-//! Dotfiles bootstrap: select a host, user and steps, then run the existing
-//! `scripts/steps/*.sh` files. `scripts/bootstrap.sh` installs Nix, makes
-//! sure the checkout exists and then builds and runs this tool.
+//! Dotfiles bootstrap: select a host, user and steps, then run them.
+//! `scripts/bootstrap.sh` installs Nix, makes sure the checkout exists and
+//! then builds and runs this tool.
 
 mod cli;
+mod context;
+mod exec;
+mod flake;
 mod inventory;
+mod minecraft;
 mod plan;
 mod platform;
 mod prompt;
-mod script;
+mod scalr;
 mod steps;
 #[cfg(test)]
 mod testing;
 
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -49,13 +52,14 @@ fn dotfiles_dir(argument: Option<PathBuf>) -> Result<PathBuf, String> {
         .canonicalize()
         .map_err(|error| format!("cannot resolve {}: {error}", directory.display()))?;
 
-    if !directory.join("flake.nix").is_file() {
+    if !directory.join("flake.nix").is_file()
+        || !directory.join("nix/bootstrap/default.nix").is_file()
+    {
         return Err(format!(
             "{} is not a dotfiles checkout",
             directory.display()
         ));
     }
-    steps::check_files(&directory)?;
     Ok(directory)
 }
 
@@ -158,8 +162,6 @@ fn run(args: Args) -> Result<(), String> {
 
     if args.dry_run {
         println!("{}", prompt::summary(&plan));
-        println!("Environment: DOTFILES_DIR DOTFILES_HOST DOTFILES_USER");
-        print!("{}", script::generate(&plan.steps));
         return Ok(());
     }
 
@@ -172,21 +174,62 @@ fn run(args: Args) -> Result<(), String> {
         }
         (false, None) => return Err("pass --yes to run without a confirmation prompt".to_owned()),
     }
+    drop(prompt);
 
-    let error = script::command(&plan).exec();
-    Err(format!("cannot run bash: {error}"))
+    let mut context = context::Context::from_env(plan.dotfiles_dir.clone(), platform)?;
+    context.host = Some(plan.host.clone());
+    context.user = Some(plan.user.clone());
+    for step in &plan.steps {
+        steps::run(&mut context, step)?;
+    }
+    Ok(())
+}
+
+/// `bootstrap step STEP`: one step, state from the environment (CI).
+///
+/// It skips selection, host/user validation, dependency checks and the
+/// confirmation, so it only runs under GitHub Actions; elsewhere use
+/// `scripts/bootstrap.sh --steps STEP`.
+fn run_step(step: &str, dotfiles_dir_argument: Option<PathBuf>) -> Result<(), String> {
+    require_ci(std::env::var("GITHUB_ACTIONS").ok().as_deref())?;
+    let selection = plan::parse_selection(step)?;
+    let [step] = selection.as_slice() else {
+        return Err(format!("{step} does not name exactly one step"));
+    };
+    let directory = dotfiles_dir(dotfiles_dir_argument)?;
+    let mut context = context::Context::from_env(directory, Platform::detect())?;
+    steps::run(&mut context, step)
+}
+
+fn require_ci(github_actions: Option<&str>) -> Result<(), String> {
+    if github_actions == Some("true") {
+        Ok(())
+    } else {
+        Err("`bootstrap step` only runs in CI (GITHUB_ACTIONS=true); run scripts/bootstrap.sh --steps STEP instead".to_owned())
+    }
 }
 
 fn main() -> ExitCode {
-    let args = match cli::parse(std::env::args().skip(1)) {
-        Ok(args) => args,
+    let invocation = match cli::parse_invocation(std::env::args().skip(1)) {
+        Ok(invocation) => invocation,
         Err(error) => {
             eprintln!("bootstrap: {error}\n\n{}", cli::USAGE);
             return ExitCode::from(2);
         }
     };
 
-    match run(args) {
+    let result = match invocation {
+        cli::Invocation::Select(args) => run(args),
+        cli::Invocation::Step { help: true, .. } => {
+            print!("{}", cli::USAGE);
+            Ok(())
+        }
+        cli::Invocation::Step {
+            step, dotfiles_dir, ..
+        } => run_step(&step, dotfiles_dir),
+    };
+
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("bootstrap: {error}");
@@ -306,14 +349,30 @@ mod tests {
         let mut listed: Vec<&str> = package[start..end].split('"').skip(1).step_by(2).collect();
         listed.sort_unstable();
 
-        let mut sources: Vec<String> = std::fs::read_dir(repository.join("src"))
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-            .filter(|name| name.ends_with(".rs"))
-            .collect();
+        fn collect(directory: &std::path::Path, prefix: &str, sources: &mut Vec<String>) {
+            for entry in std::fs::read_dir(directory).unwrap() {
+                let entry = entry.unwrap();
+                let name = entry.file_name().into_string().unwrap();
+                if entry.file_type().unwrap().is_dir() {
+                    collect(&entry.path(), &format!("{prefix}{name}/"), sources);
+                } else if name.ends_with(".rs") {
+                    sources.push(format!("{prefix}{name}"));
+                }
+            }
+        }
+        let mut sources = Vec::new();
+        collect(&repository.join("src"), "", &mut sources);
         sources.sort_unstable();
 
         assert_eq!(listed, sources);
+    }
+
+    #[test]
+    fn single_steps_only_run_in_ci() {
+        assert!(require_ci(Some("true")).is_ok());
+        for value in [None, Some(""), Some("false"), Some("1"), Some("TRUE")] {
+            assert!(require_ci(value).is_err(), "{value:?}");
+        }
     }
 
     #[test]
@@ -325,10 +384,8 @@ mod tests {
         std::fs::write(temp.path().join("flake.nix"), "{}").unwrap();
         assert!(dotfiles_dir(Some(temp.path().to_path_buf())).is_err());
 
-        std::fs::create_dir_all(temp.path().join("scripts/steps")).unwrap();
-        for step in steps::STEPS {
-            std::fs::write(temp.path().join("scripts/steps").join(step.file_name()), "").unwrap();
-        }
+        std::fs::create_dir_all(temp.path().join("nix/bootstrap")).unwrap();
+        std::fs::write(temp.path().join("nix/bootstrap/default.nix"), "{ }").unwrap();
         assert_eq!(
             dotfiles_dir(Some(temp.path().to_path_buf())).unwrap(),
             temp.path()
