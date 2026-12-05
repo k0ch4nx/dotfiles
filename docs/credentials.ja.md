@@ -28,9 +28,7 @@
 
 | 名称 | 発行元 | 権限・用途 | 利用場所 | 管理場所 |
 |---|---|---|---|---|
-| `id_ed25519.age` | ユーザー | SSH接続 | `~/.ssh/id_ed25519` | `secrets/ssh/id_ed25519.age` |
 | `id_ed25519_gh_work.age` | ユーザー | GitHub work SSH接続 | `~/.ssh/id_ed25519_gh_work` | `secrets/ssh/id_ed25519_gh_work.age` |
-| `id_ed25519_sk.age` | ユーザー | security key SSH接続 | `~/.ssh/id_ed25519_sk` | `secrets/ssh/id_ed25519_sk.age` |
 | `id_ed25519_sk_gh_auth_pers.age` | ユーザー | GitHub personal認証 | `~/.ssh/id_ed25519_sk_gh_auth_pers` | `secrets/ssh/id_ed25519_sk_gh_auth_pers.age` |
 | `id_ed25519_gh_sign_pers.age` | ユーザー | GitHub personal署名 | `~/.ssh/id_ed25519_gh_sign_pers` | `secrets/ssh/id_ed25519_gh_sign_pers.age` |
 
