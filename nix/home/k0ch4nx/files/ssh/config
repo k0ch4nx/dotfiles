@@ -12,19 +12,3 @@ Host *
     ControlMaster auto
     ControlPath ~/.ssh/control/%C
     ControlPersist 15s
-
-Host ubuntu-server
-    HostName ubuntu-server.ssh.k0ch4nx.dev
-    User k0ch4nx
-    ProxyCommand cloudflared access ssh --hostname %h
-    IdentityFile ~/.ssh/id_ed25519_sk
-    IdentitiesOnly yes
-    TCPKeepAlive yes
-
-Host gcp
-    HostName gcp.ssh.k0ch4nx.dev
-    User k0ch4nx
-    ProxyCommand cloudflared access ssh --hostname %h
-    IdentityFile ~/.ssh/id_ed25519_sk
-    IdentitiesOnly yes
-    TCPKeepAlive yes

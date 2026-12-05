@@ -12,9 +12,7 @@ let
         ) (builtins.attrNames envFiles)
       );
   requiredSecretNames = (builtins.map (name: "env/${name}.age") envSecretNames) ++ [
-    "ssh/id_ed25519.age"
     "ssh/id_ed25519_gh_work.age"
-    "ssh/id_ed25519_sk.age"
     "ssh/id_ed25519_sk_gh_auth_pers.age"
     "ssh/id_ed25519_gh_sign_pers.age"
     "codesign/rift.pem.age"
