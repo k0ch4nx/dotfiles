@@ -1,6 +1,10 @@
+use std::time::Duration;
+
 use anyhow::{Context as _, Result, anyhow, bail};
+use ureq::http::HeaderValue;
 
 use crate::context::{Context, Secret};
+use crate::http;
 
 const SCALR_HOST: &str = "k0ch4nx.scalr.io";
 const ENVIRONMENT_ID: &str = "env-v0pgfafrhal0sb1mm";
@@ -51,15 +55,15 @@ pub fn read_r2_outputs(ctx: &Context, mode: Mode) -> Result<R2Credentials> {
             crate::steps::secrets::scalr_token(ctx).context("Failed to read the Scalr token")?
         }
     };
-    read_with_token(ctx, &token, mode)
+    read_with_token(&token, mode)
 }
 
-fn read_with_token(ctx: &Context, token: &Secret, mode: Mode) -> Result<R2Credentials> {
-    let config = curl_config(token)?;
+fn read_with_token(token: &Secret, mode: Mode) -> Result<R2Credentials> {
+    let authorization = authorization_header(token)?;
 
     let workspaces = get_json(
-        ctx,
-        &config,
+        &authorization,
+        token,
         &format!(
             "https://{SCALR_HOST}/api/iacp/v3/workspaces?filter%5Benvironment%5D={ENVIRONMENT_ID}&filter%5Bname%5D={WORKSPACE_NAME}&page%5Bsize%5D=100"
         ),
@@ -72,8 +76,8 @@ fn read_with_token(ctx: &Context, token: &Secret, mode: Mode) -> Result<R2Creden
     }
 
     let outputs = get_json(
-        ctx,
-        &config,
+        &authorization,
+        token,
         &format!(
             "https://{SCALR_HOST}/api/iacp/v3/workspaces/{workspace_id}/outputs?sensitive=true"
         ),
@@ -81,55 +85,54 @@ fn read_with_token(ctx: &Context, token: &Secret, mode: Mode) -> Result<R2Creden
     credentials_from_outputs(&outputs, mode)
 }
 
-fn curl_config(token: &Secret) -> Result<Secret> {
+fn authorization_header(token: &Secret) -> Result<HeaderValue> {
     let token = token.expose();
     if token.is_empty() || token.chars().any(|c| c.is_whitespace() || c.is_control()) {
         bail!("The Scalr token has an invalid value.");
     }
-    let escaped = token.replace('\\', "\\\\").replace('"', "\\\"");
-    Ok(Secret::new(format!(
-        "header = \"Authorization: Bearer {escaped}\"\n"
-    )))
+    let bearer = Secret::new(format!("Bearer {token}"));
+    let mut value = HeaderValue::from_str(bearer.expose())
+        .map_err(|_| anyhow!("The Scalr token has an invalid value."))?;
+    value.set_sensitive(true);
+    Ok(value)
 }
 
-fn get_json(ctx: &Context, config: &Secret, url: &str) -> Result<json::Value> {
-    let (ok, stdout) = ctx
-        .command("curl")
-        .args([
-            "-q",
-            "--fail",
-            "--silent",
-            "--show-error",
-            "--proto",
-            "=https",
-            "--max-redirs",
-            "0",
-            "--connect-timeout",
-            "10",
-            "--max-time",
-            "60",
-            "--config",
-            "-",
-            "--header",
-            "Accept: application/vnd.api+json",
-            "--header",
-            "Content-Type: application/vnd.api+json",
-            "--write-out",
-            "\\n%{http_code}",
-            url,
-        ])
-        .stdin_secret(config)
-        .read()?;
-    if !ok {
-        bail!("Scalr API request failed: {url}");
-    }
-    let (body, status) = stdout
-        .rsplit_once('\n')
-        .with_context(|| format!("Scalr API request failed: {url}"))?;
-    if status != "200" {
+fn redact(message: String, token: &Secret) -> String {
+    message.replace(token.expose(), "<redacted>")
+}
+
+fn get_json(authorization: &HeaderValue, token: &Secret, url: &str) -> Result<json::Value> {
+    http::check_proxy_env()?;
+    let failed =
+        |error: String| anyhow!("Scalr API request failed ({}): {url}", redact(error, token));
+    let agent = ureq::Agent::config_builder()
+        .tls_config(http::tls_config())
+        .https_only(true)
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .timeout_resolve(Some(Duration::from_secs(10)))
+        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_global(Some(Duration::from_secs(60)))
+        .build()
+        .new_agent();
+    let mut response = agent
+        .get(url)
+        .header("Authorization", authorization.clone())
+        .header("Accept", "application/vnd.api+json")
+        .header("Content-Type", "application/vnd.api+json")
+        .call()
+        .map_err(|error| failed(error.to_string()))?;
+    let status = response.status().as_u16();
+    if status != 200 {
         bail!("Scalr API returned HTTP {status}: {url}");
     }
-    json::parse(body).map_err(|error| anyhow!("Scalr API returned invalid JSON ({error}): {url}"))
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(http::BODY_LIMIT)
+        .read_to_string()
+        .map_err(|error| failed(error.to_string()))?;
+    json::parse(&body).map_err(|error| anyhow!("Scalr API returned invalid JSON ({error}): {url}"))
 }
 
 fn single_page<'a>(response: &'a json::Value, what: &str) -> Result<&'a [json::Value]> {

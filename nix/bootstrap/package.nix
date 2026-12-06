@@ -10,6 +10,7 @@ let
     "context.rs"
     "exec.rs"
     "flake.rs"
+    "http.rs"
     "inventory.rs"
     "main.rs"
     "minecraft/lock.rs"
@@ -64,6 +65,10 @@ rustPlatform.buildRustPackage {
   '';
 
   cargoLock.lockFile = cargoLock;
+
+  preBuild = ''
+    export AWS_LC_SYS_USE_SYSTEM=0
+  '';
 
   meta = {
     inherit (manifest.package) description;

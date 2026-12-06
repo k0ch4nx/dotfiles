@@ -33,6 +33,9 @@
 - 入口は`nix-command`と`flakes`を有効にする。新規導入時は`NIX_EXTRA_CONF`で`/etc/nix/nix.conf`に書き込む。
 - 呼び出し元の`NIX_EXTRA_CONF`は無視し、インストーラーには機能の設定だけを渡す。アクセストークンなどを`/etc/nix/nix.conf`に書き込まないため。
 - インストーラーとその取得に使う`curl`には`NIX_CONFIG`を渡さない。プロキシやCA証明書の環境変数はそのまま渡す。
+- ScalrとMinecraftメタデータのHTTP取得は`curl`ではなくRustの`ureq`（rustls、`socks-proxy`有効）で行う。ルートCAはOSの検証機構（macOSはSecurity framework、Linuxはシステムのルート証明書）を使う。`CURL_CA_BUNDLE`、`SSL_CERT_FILE`、`NIX_SSL_CERT_FILE`はmacOSでは効かない。Linuxの`SSL_CERT_FILE`と`SSL_CERT_DIR`の扱いはplatform verifierに従う。
+- プロキシはureqの標準動作に従う。`ALL_PROXY`、`HTTPS_PROXY`、`HTTP_PROXY`（小文字も可）の順に読み、curlと異なりプロトコル別の変数より`ALL_PROXY`を優先する。`NO_PROXY`の照合はureq標準で、curlのCIDRやドメイン境界の一致とは異なる。設定されたプロキシ変数が不正な値なら直接接続せずに失敗する。`.curlrc`は参照しない。
+- Scalr APIはHTTPSのみ、リダイレクトなし、名前解決と接続に各10秒、全体60秒で取得する（curlの接続10秒は名前解決を含むため、最大で合計20秒になりうる）。Minecraftのメタデータもhttpsのみで、リダイレクトを最大50回追う（curlと異なり、httpsからhttpへのダウングレードは失敗させる）。4xx/5xxは本文を読まずに失敗する。本文は64MiBまで読む。
 - Linuxでは、x86_64のWSL上でsystemdが動くUbuntuでなければ、Nixの導入より前に停止する。
 - ファイルから実行した場合は、そのスクリプトを含むcheckoutを使う。パイプで実行した場合は、ghqの既定のパスを使う。
 - Nixの導入後、nixpkgsの`git rev-parse --show-toplevel`でcheckoutのrootを確かめる。

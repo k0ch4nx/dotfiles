@@ -2,6 +2,7 @@ mod cli;
 mod context;
 mod exec;
 mod flake;
+mod http;
 mod inventory;
 mod minecraft;
 mod plan;

@@ -194,13 +194,7 @@ impl Tools {
     }
 
     fn fetch(&self, url: &str, pick: impl FnOnce(&Value) -> Option<&str>) -> String {
-        let json = text_raw(self.command("curl").args([
-            "--fail",
-            "--silent",
-            "--show-error",
-            "--location",
-            url,
-        ]));
+        let json = http_text(url);
         serde_json::from_str(&json)
             .ok()
             .and_then(|root| pick(&root).map(|text| text.trim_end_matches('\n').to_owned()))
@@ -283,6 +277,31 @@ impl Tools {
                 .code()
                 .unwrap_or_else(|| 128 + output.status.signal().unwrap_or(0));
             Err(failed(code))
+        }
+    }
+}
+
+fn http_text(url: &str) -> String {
+    let result = crate::http::check_proxy_env().and_then(|()| {
+        let mut response = ureq::Agent::config_builder()
+            .tls_config(crate::http::tls_config())
+            .https_only(true)
+            .max_redirects(50)
+            .build()
+            .new_agent()
+            .get(url)
+            .call()?;
+        Ok(response
+            .body_mut()
+            .with_config()
+            .limit(crate::http::BODY_LIMIT)
+            .read_to_string()?)
+    });
+    match result {
+        Ok(text) => text,
+        Err(error) => {
+            eprintln!("error: {error:#}");
+            String::new()
         }
     }
 }
