@@ -5,7 +5,8 @@
         "helpers:pinGitHubActionDigests"
     ],
     "enabledManagers": [
-        "github-actions"
+        "github-actions",
+        "cargo"
     ],
     "prHourlyLimit": 1,
     "dependencyDashboard": false,
@@ -16,6 +17,12 @@
             ],
             "automerge": true,
             "platformAutomerge": true
+        },
+        {
+            "matchManagers": [
+                "cargo"
+            ],
+            "rangeStrategy": "bump"
         }
     ]
 }
