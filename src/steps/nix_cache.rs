@@ -1,5 +1,5 @@
 use std::io::Write;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use crate::context::Context;
@@ -167,38 +167,20 @@ fn is_executable(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-struct PrivateDir(PathBuf);
+struct PrivateDir(tempfile::TempDir);
 
 impl PrivateDir {
     fn new() -> Result<Self, String> {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        static COUNTER: AtomicUsize = AtomicUsize::new(0);
-        let base = std::env::temp_dir();
-        for _ in 0..16 {
-            let nanos = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|duration| duration.subsec_nanos())
-                .unwrap_or_default();
-            let path = base.join(format!(
-                "dotfiles-r2-{}-{}-{nanos}",
-                std::process::id(),
-                COUNTER.fetch_add(1, Ordering::Relaxed)
-            ));
-            match std::fs::DirBuilder::new().mode(0o700).create(&path) {
-                Ok(()) => return Ok(Self(path)),
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(error) => {
-                    return Err(format!(
-                        "cannot create a private temporary directory: {error}"
-                    ));
-                }
-            }
-        }
-        Err("cannot create a private temporary directory".into())
+        tempfile::Builder::new()
+            .prefix("dotfiles-r2-")
+            .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700))
+            .tempdir()
+            .map(Self)
+            .map_err(|error| format!("cannot create a private temporary directory: {error}"))
     }
 
     fn write(&self, name: &str, contents: &str) -> Result<PathBuf, String> {
-        let path = self.0.join(name);
+        let path = self.0.path().join(name);
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -208,11 +190,5 @@ impl PrivateDir {
         file.write_all(contents.as_bytes())
             .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
         Ok(path)
-    }
-}
-
-impl Drop for PrivateDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }

@@ -115,45 +115,24 @@ fn write_closure(
     let mut content = lines.join("\n");
     content.push('\n');
 
-    let (temporary, mut file) = create_unique(directory, &base)?;
-    let written = file
+    let mut temporary = tempfile::Builder::new()
+        .prefix(&format!(".{base}."))
+        .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666))
+        .tempfile_in(directory)
+        .map_err(|error| {
+            format!(
+                "the closure directory {} is not writable: {error}",
+                directory.display()
+            )
+        })?;
+    temporary
         .write_all(content.as_bytes())
-        .and_then(|()| file.sync_all());
-    drop(file);
-    if let Err(error) = written.and_then(|()| std::fs::rename(&temporary, closure_file)) {
-        let _ = std::fs::remove_file(&temporary);
-        return Err(format!("cannot write {}: {error}", closure_file.display()));
-    }
-    Ok(())
-}
-
-fn create_unique(
-    directory: &Path,
-    base: &str,
-) -> Result<(std::path::PathBuf, std::fs::File), String> {
-    let seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or_default();
-    for attempt in 0..100u32 {
-        let path = directory.join(format!(".{base}.{}.{seed}.{attempt}", std::process::id()));
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
-            Ok(file) => return Ok((path, file)),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => {
-                return Err(format!(
-                    "the closure directory {} is not writable: {error}",
-                    directory.display()
-                ));
-            }
-        }
-    }
-    Err(format!(
-        "cannot create a temporary file in {}",
-        directory.display()
-    ))
+        .and_then(|()| temporary.as_file().sync_all())
+        .and_then(|()| {
+            temporary
+                .persist(closure_file)
+                .map(drop)
+                .map_err(|e| e.error)
+        })
+        .map_err(|error| format!("cannot write {}: {error}", closure_file.display()))
 }

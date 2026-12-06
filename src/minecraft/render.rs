@@ -4,7 +4,7 @@ use super::pack::{cut, loader_pairs, read_fields, sync_pack_versions};
 use super::remote::Remote;
 
 pub fn loaders(minecraft: &Path, remote: &dyn Remote) -> Result<String, String> {
-    let mut pairs: Vec<String> = loader_pairs(minecraft)
+    let mut pairs: Vec<String> = loader_pairs(minecraft)?
         .iter()
         .map(|line| cut(line, 2))
         .collect();
@@ -137,7 +137,7 @@ fn loader_installers(
 }
 
 pub fn installers(minecraft: &Path, remote: &dyn Remote) -> Result<String, String> {
-    let pairs = loader_pairs(minecraft);
+    let pairs = loader_pairs(minecraft)?;
 
     if pairs.is_empty() {
         return Ok("{ }\n".to_owned());

@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub type Snapshot = BTreeMap<PathBuf, Vec<u8>>;
 
@@ -182,53 +181,30 @@ pub fn sync_directory(source: &Path, destination: &Path) -> Result<(), String> {
     Ok(())
 }
 
-static COUNTER: AtomicUsize = AtomicUsize::new(0);
-
-fn unique_name() -> String {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or_default();
-    format!(
-        "tmp.{}.{}.{nanos}",
-        std::process::id(),
-        COUNTER.fetch_add(1, Ordering::Relaxed)
-    )
-}
-
 pub fn make_temp_dir(base: &Path) -> Result<PathBuf, String> {
-    loop {
-        let path = base.join(unique_name());
-        match fs::DirBuilder::new().mode(0o700).create(&path) {
-            Ok(()) => return Ok(path),
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
-            Err(error) => {
-                return Err(format!(
-                    "cannot create a temporary directory in {}: {error}",
-                    base.display()
-                ));
-            }
-        }
-    }
+    tempfile::Builder::new()
+        .prefix("tmp.")
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir_in(base)
+        .map(tempfile::TempDir::keep)
+        .map_err(|error| {
+            format!(
+                "cannot create a temporary directory in {}: {error}",
+                base.display()
+            )
+        })
 }
 
 pub fn make_temp_file(base: &Path) -> Result<PathBuf, String> {
-    loop {
-        let path = base.join(unique_name());
-        match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&path)
-        {
-            Ok(_) => return Ok(path),
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
-            Err(error) => {
-                return Err(format!(
-                    "cannot create a temporary file in {}: {error}",
-                    base.display()
-                ));
-            }
-        }
-    }
+    tempfile::Builder::new()
+        .prefix("tmp.")
+        .tempfile_in(base)
+        .and_then(|file| file.keep().map_err(|error| error.error))
+        .map(|(_, path)| path)
+        .map_err(|error| {
+            format!(
+                "cannot create a temporary file in {}: {error}",
+                base.display()
+            )
+        })
 }

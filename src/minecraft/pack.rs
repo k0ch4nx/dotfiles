@@ -1,4 +1,5 @@
 use std::ffi::OsString;
+use std::io::Write;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
@@ -21,50 +22,63 @@ pub fn pack_directories(minecraft: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-fn match_key<'a>(line: &'a str, key: &str) -> Option<&'a str> {
-    line.strip_prefix(key)?
-        .strip_prefix(" = \"")?
-        .strip_suffix('"')
-}
-
-pub fn pack_version(pack: &Path, key: &str) -> String {
-    let Ok(content) = std::fs::read(pack.join("pack.toml")) else {
-        return String::new();
-    };
-    let content = String::from_utf8_lossy(&content);
-    content
-        .split('\n')
-        .filter_map(|line| match_key(line, key))
-        .collect::<Vec<_>>()
-        .join("\n")
+pub fn pack_version(pack: &Path, key: &str) -> Result<String, String> {
+    let path = pack.join("pack.toml");
+    let content = std::fs::read_to_string(&path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let document = content
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+    Ok(document
+        .get("versions")
+        .and_then(|versions| versions.get(key))
+        .and_then(toml_edit::Item::as_str)
+        .map(str::to_owned)
+        .unwrap_or_default())
 }
 
 pub fn set_pack_version(pack: &Path, key: &str, version: &str) -> Result<(), String> {
     let path = pack.join("pack.toml");
-    let content =
-        std::fs::read(&path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-    let content = String::from_utf8_lossy(&content);
-    let mut lines: Vec<String> = content
-        .split('\n')
-        .map(|line| match match_key(line, key) {
-            Some(_) => format!("{key} = \"{version}\""),
-            None => line.to_owned(),
-        })
-        .collect();
-    while lines.last().is_some_and(String::is_empty) {
-        lines.pop();
+    let content = std::fs::read_to_string(&path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let mut document = content
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+    let Some(item) = document
+        .get_mut("versions")
+        .and_then(|versions| versions.get_mut(key))
+    else {
+        return Ok(());
+    };
+    let Some(current) = item.as_value() else {
+        return Ok(());
+    };
+    if !current.is_str() {
+        return Ok(());
     }
-    let mut text = lines.join("\n");
-    text.push('\n');
-    std::fs::write(&path, text).map_err(|error| format!("cannot write {}: {error}", path.display()))
+    let mut value = toml_edit::Value::from(version);
+    *value.decor_mut() = current.decor().clone();
+    *item = toml_edit::Item::Value(value);
+
+    let write = || -> std::io::Result<()> {
+        let mut temporary = tempfile::NamedTempFile::new_in(pack)?;
+        temporary.write_all(document.to_string().as_bytes())?;
+        temporary
+            .as_file()
+            .set_permissions(std::fs::metadata(&path)?.permissions())?;
+        temporary.as_file().sync_all()?;
+        temporary.persist(&path).map_err(|error| error.error)?;
+        Ok(())
+    };
+    write().map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
-pub fn loader_pairs(minecraft: &Path) -> Vec<String> {
+pub fn loader_pairs(minecraft: &Path) -> Result<Vec<String>, String> {
     let mut text = String::new();
     for pack in pack_directories(minecraft) {
         for loader in LOADERS {
-            let minecraft_version = pack_version(&pack, "minecraft");
-            let loader_version = pack_version(&pack, loader);
+            let minecraft_version = pack_version(&pack, "minecraft")?;
+            let loader_version = pack_version(&pack, loader)?;
             if !minecraft_version.is_empty() && !loader_version.is_empty() {
                 text.push_str(&format!("{loader} {minecraft_version} {loader_version}\n"));
             }
@@ -73,7 +87,7 @@ pub fn loader_pairs(minecraft: &Path) -> Vec<String> {
     let mut lines: Vec<String> = text.split_terminator('\n').map(str::to_owned).collect();
     lines.sort();
     lines.dedup();
-    lines
+    Ok(lines)
 }
 
 pub fn cut(line: &str, fields: usize) -> String {
@@ -110,10 +124,10 @@ pub fn sync_pack_versions(
     version: &str,
 ) -> Result<(), String> {
     for pack in pack_directories(minecraft) {
-        if pack_version(&pack, "minecraft") != minecraft_version {
+        if pack_version(&pack, "minecraft")? != minecraft_version {
             continue;
         }
-        let current = pack_version(&pack, loader);
+        let current = pack_version(&pack, loader)?;
         if current.is_empty() || current == version {
             continue;
         }

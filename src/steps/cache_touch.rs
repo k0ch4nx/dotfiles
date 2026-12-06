@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
+
+use rayon::prelude::*;
 
 use crate::context::{Context, Secret, StorePath};
 use crate::exec::{Cmd, Runner};
@@ -163,30 +164,19 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (year, month, day)
 }
 
-fn parallel<T: Sync, R: Send>(items: &[T], job: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let next = AtomicUsize::new(0);
-    let mut results: Vec<(usize, R)> = std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..WORKERS.min(items.len()))
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut done = Vec::new();
-                    loop {
-                        let index = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(item) = items.get(index) else {
-                            break done;
-                        };
-                        done.push((index, job(item)));
-                    }
-                })
-            })
-            .collect();
-        workers
-            .into_iter()
-            .flat_map(|worker| worker.join().expect("touch worker panicked"))
-            .collect()
-    });
-    results.sort_by_key(|(index, _)| *index);
-    results.into_iter().map(|(_, result)| result).collect()
+fn parallel<T: Sync, R: Send>(
+    items: &[T],
+    job: impl Fn(&T) -> R + Sync + Send,
+) -> Result<Vec<R>, String> {
+    if items.is_empty() {
+        return Ok(Vec::new());
+    }
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(WORKERS.min(items.len()))
+        .thread_name(|index| format!("touch-worker-{index}"))
+        .build()
+        .map_err(|error| format!("cannot start touch workers: {error}"))?;
+    Ok(pool.install(|| items.par_iter().map(job).collect()))
 }
 
 fn one_line(bytes: &[u8]) -> String {
@@ -346,7 +336,7 @@ impl Touch {
             narinfo_url(&narinfo)
                 .map(|url| (hash.to_owned(), url))
                 .ok_or_else(|| format!("read {hash}.narinfo"))
-        });
+        })?;
         let (resolved, unresolved): (Vec<_>, Vec<_>) =
             resolved.into_iter().partition(Result::is_ok);
         if !unresolved.is_empty() {
@@ -377,7 +367,7 @@ impl Touch {
                     format!("refresh {key}: {error}")
                 },
             })
-        })
+        })?
         .into_iter()
         .flatten()
         .collect();
