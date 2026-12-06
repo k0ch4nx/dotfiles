@@ -4,6 +4,8 @@ use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
+use anyhow::{Context as _, Result, anyhow, bail};
+
 pub type Snapshot = BTreeMap<PathBuf, Vec<u8>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,29 +15,25 @@ pub enum Kind {
     Other,
 }
 
-pub fn walk(root: &Path) -> Result<Vec<(PathBuf, Kind)>, String> {
+pub fn walk(root: &Path) -> Result<Vec<(PathBuf, Kind)>> {
     let mut entries = Vec::new();
     walk_into(root, Path::new(""), &mut entries)?;
     Ok(entries)
 }
 
-fn walk_into(
-    root: &Path,
-    relative: &Path,
-    entries: &mut Vec<(PathBuf, Kind)>,
-) -> Result<(), String> {
+fn walk_into(root: &Path, relative: &Path, entries: &mut Vec<(PathBuf, Kind)>) -> Result<()> {
     let directory = root.join(relative);
     let mut children: Vec<_> = fs::read_dir(&directory)
-        .map_err(|error| format!("cannot read {}: {error}", directory.display()))?
+        .with_context(|| format!("cannot read {}", directory.display()))?
         .map(|entry| entry.map(|entry| entry.file_name()))
         .collect::<Result<_, _>>()
-        .map_err(|error| format!("cannot read {}: {error}", directory.display()))?;
+        .with_context(|| format!("cannot read {}", directory.display()))?;
     children.sort();
     for name in children {
         let child = relative.join(&name);
         let path = root.join(&child);
         let metadata = fs::symlink_metadata(&path)
-            .map_err(|error| format!("cannot inspect {}: {error}", path.display()))?;
+            .with_context(|| format!("cannot inspect {}", path.display()))?;
         let kind = if metadata.is_dir() {
             Kind::Directory
         } else if metadata.is_file() {
@@ -51,24 +49,24 @@ fn walk_into(
     Ok(())
 }
 
-pub fn snapshot(directory: &Path) -> Result<Snapshot, String> {
+pub fn snapshot(directory: &Path) -> Result<Snapshot> {
     let mut snapshot = Snapshot::new();
     for (relative, kind) in walk(directory)? {
         if kind == Kind::File {
             let path = directory.join(&relative);
-            let content = fs::read(&path)
-                .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+            let content =
+                fs::read(&path).with_context(|| format!("cannot read {}", path.display()))?;
             snapshot.insert(relative, content);
         }
     }
     Ok(snapshot)
 }
 
-pub fn copy_tree(source: &Path, destination: &Path) -> Result<(), String> {
+pub fn copy_tree(source: &Path, destination: &Path) -> Result<()> {
     let destination = if destination.is_dir() {
         match source.file_name() {
             Some(name) => destination.join(name),
-            None => return Err(format!("cannot copy {}", source.display())),
+            None => bail!("cannot copy {}", source.display()),
         }
     } else {
         destination.to_owned()
@@ -76,9 +74,9 @@ pub fn copy_tree(source: &Path, destination: &Path) -> Result<(), String> {
     copy_entry(source, &destination)
 }
 
-fn copy_entry(source: &Path, destination: &Path) -> Result<(), String> {
+fn copy_entry(source: &Path, destination: &Path) -> Result<()> {
     let error = |action: &str, path: &Path, error: std::io::Error| {
-        format!("cannot {action} {}: {error}", path.display())
+        anyhow::Error::new(error).context(format!("cannot {action} {}", path.display()))
     };
     let metadata = fs::symlink_metadata(source).map_err(|e| error("inspect", source, e))?;
     if metadata.is_dir() {
@@ -107,11 +105,11 @@ fn copy_entry(source: &Path, destination: &Path) -> Result<(), String> {
         let target = fs::read_link(source).map_err(|e| error("read", source, e))?;
         std::os::unix::fs::symlink(target, destination).map_err(|e| error("create", destination, e))
     } else {
-        Err(format!("cannot copy special file {}", source.display()))
+        Err(anyhow!("cannot copy special file {}", source.display()))
     }
 }
 
-pub fn move_path(source: &Path, destination: &Path) -> Result<(), String> {
+pub fn move_path(source: &Path, destination: &Path) -> Result<()> {
     match fs::rename(source, destination) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == ErrorKind::CrossesDevices => {
@@ -121,13 +119,15 @@ pub fn move_path(source: &Path, destination: &Path) -> Result<(), String> {
             } else {
                 fs::remove_file(source)
             };
-            removed.map_err(|error| format!("cannot remove {}: {error}", source.display()))
+            removed.with_context(|| format!("cannot remove {}", source.display()))
         }
-        Err(error) => Err(format!(
-            "cannot move {} to {}: {error}",
-            source.display(),
-            destination.display()
-        )),
+        Err(error) => Err(error).with_context(|| {
+            format!(
+                "cannot move {} to {}",
+                source.display(),
+                destination.display()
+            )
+        }),
     }
 }
 
@@ -139,23 +139,22 @@ pub fn remove_all(path: &Path) {
     };
 }
 
-pub fn replace_if_changed(source: &Path, destination: &Path) -> Result<(), String> {
-    let content =
-        fs::read(source).map_err(|error| format!("cannot read {}: {error}", source.display()))?;
+pub fn replace_if_changed(source: &Path, destination: &Path) -> Result<()> {
+    let content = fs::read(source).with_context(|| format!("cannot read {}", source.display()))?;
     if fs::read(destination).is_ok_and(|current| current == content) {
         return Ok(());
     }
     fs::write(destination, content)
-        .map_err(|error| format!("cannot write {}: {error}", destination.display()))
+        .with_context(|| format!("cannot write {}", destination.display()))
 }
 
-pub fn sync_directory(source: &Path, destination: &Path) -> Result<(), String> {
+pub fn sync_directory(source: &Path, destination: &Path) -> Result<()> {
     let entries = walk(source)?;
     for (relative, kind) in &entries {
         if *kind == Kind::Directory {
             let path = destination.join(relative);
             fs::create_dir_all(&path)
-                .map_err(|error| format!("cannot create {}: {error}", path.display()))?;
+                .with_context(|| format!("cannot create {}", path.display()))?;
         }
     }
     for (relative, kind) in &entries {
@@ -174,37 +173,29 @@ pub fn sync_directory(source: &Path, destination: &Path) -> Result<(), String> {
             match fs::remove_file(&path) {
                 Ok(()) => {}
                 Err(error) if error.kind() == ErrorKind::NotFound => {}
-                Err(error) => return Err(format!("cannot remove {}: {error}", path.display())),
+                Err(error) => {
+                    return Err(error).with_context(|| format!("cannot remove {}", path.display()));
+                }
             }
         }
     }
     Ok(())
 }
 
-pub fn make_temp_dir(base: &Path) -> Result<PathBuf, String> {
+pub fn make_temp_dir(base: &Path) -> Result<PathBuf> {
     tempfile::Builder::new()
         .prefix("tmp.")
         .permissions(fs::Permissions::from_mode(0o700))
         .tempdir_in(base)
         .map(tempfile::TempDir::keep)
-        .map_err(|error| {
-            format!(
-                "cannot create a temporary directory in {}: {error}",
-                base.display()
-            )
-        })
+        .with_context(|| format!("cannot create a temporary directory in {}", base.display()))
 }
 
-pub fn make_temp_file(base: &Path) -> Result<PathBuf, String> {
+pub fn make_temp_file(base: &Path) -> Result<PathBuf> {
     tempfile::Builder::new()
         .prefix("tmp.")
         .tempfile_in(base)
         .and_then(|file| file.keep().map_err(|error| error.error))
         .map(|(_, path)| path)
-        .map_err(|error| {
-            format!(
-                "cannot create a temporary file in {}: {error}",
-                base.display()
-            )
-        })
+        .with_context(|| format!("cannot create a temporary file in {}", base.display()))
 }

@@ -1,3 +1,5 @@
+use anyhow::{Context as _, Result, bail};
+
 use crate::context::Context;
 
 const FLAGS: [&str; 8] = [
@@ -11,7 +13,7 @@ const FLAGS: [&str; 8] = [
     "false",
 ];
 
-pub fn run(context: &mut Context) -> Result<(), String> {
+pub fn run(context: &mut Context) -> Result<()> {
     context
         .command("nix-collect-garbage")
         .args(FLAGS)
@@ -21,12 +23,12 @@ pub fn run(context: &mut Context) -> Result<(), String> {
     let executable = std::os::unix::fs::PermissionsExt::mode(
         &root
             .metadata()
-            .map_err(|error| format!("{} is unavailable: {error}", root.display()))?
+            .with_context(|| format!("{} is unavailable", root.display()))?
             .permissions(),
     ) & 0o111
         != 0;
     if !executable {
-        return Err(format!("{} is not executable", root.display()));
+        bail!("{} is not executable", root.display());
     }
 
     context.command("sudo").arg(&root).args(FLAGS).status()

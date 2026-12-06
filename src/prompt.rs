@@ -1,5 +1,7 @@
 use std::io::{BufRead, Write};
 
+use anyhow::{Result, bail};
+
 use crate::inventory::Host;
 use crate::plan::{self, Plan};
 use crate::steps::{STEPS, Step};
@@ -14,31 +16,29 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         Self { input, output }
     }
 
-    fn ask(&mut self, question: &str) -> Result<String, String> {
-        write!(self.output, "{question}").map_err(|error| error.to_string())?;
-        self.output.flush().map_err(|error| error.to_string())?;
+    fn ask(&mut self, question: &str) -> Result<String> {
+        write!(self.output, "{question}")?;
+        self.output.flush()?;
 
         let mut line = String::new();
-        let read = self
-            .input
-            .read_line(&mut line)
-            .map_err(|error| error.to_string())?;
+        let read = self.input.read_line(&mut line)?;
         if read == 0 {
-            return Err("input ended before a selection was made".to_owned());
+            bail!("input ended before a selection was made");
         }
         Ok(line.trim().to_owned())
     }
 
-    fn say(&mut self, text: &str) -> Result<(), String> {
-        writeln!(self.output, "{text}").map_err(|error| error.to_string())
+    fn say(&mut self, text: &str) -> Result<()> {
+        writeln!(self.output, "{text}")?;
+        Ok(())
     }
 
     fn choose<T>(
         &mut self,
         question: &str,
         default: Option<&str>,
-        mut choose: impl FnMut(&str) -> Result<T, String>,
-    ) -> Result<T, String> {
+        mut choose: impl FnMut(&str) -> Result<T>,
+    ) -> Result<T> {
         let question = match default {
             Some(default) => format!("{question} [{default}]: "),
             None => format!("{question}: "),
@@ -52,12 +52,12 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
             };
             match choose(&answer) {
                 Ok(value) => return Ok(value),
-                Err(error) => self.say(&format!("error: {error}"))?,
+                Err(error) => self.say(&format!("error: {error:#}"))?,
             }
         }
     }
 
-    pub fn host<'a>(&mut self, hosts: &'a [Host]) -> Result<&'a Host, String> {
+    pub fn host<'a>(&mut self, hosts: &'a [Host]) -> Result<&'a Host> {
         self.say("Hosts:")?;
         for (index, host) in hosts.iter().enumerate() {
             let note = match &host.unavailable {
@@ -78,7 +78,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         })
     }
 
-    pub fn user(&mut self, host: &Host, current_user: Option<&str>) -> Result<String, String> {
+    pub fn user(&mut self, host: &Host, current_user: Option<&str>) -> Result<String> {
         self.say(&format!(
             "Users of {}: {}",
             host.name,
@@ -90,7 +90,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         })
     }
 
-    pub fn steps(&mut self) -> Result<Vec<&'static Step>, String> {
+    pub fn steps(&mut self) -> Result<Vec<&'static Step>> {
         self.say("Steps (010 install-nix and the checkout already ran):")?;
         for step in STEPS {
             let requires = if step.requires.is_empty() {
@@ -104,7 +104,7 @@ impl<R: BufRead, W: Write> Prompt<R, W> {
         self.choose("Steps", Some("all"), plan::select_steps)
     }
 
-    pub fn confirm(&mut self, plan: &Plan) -> Result<bool, String> {
+    pub fn confirm(&mut self, plan: &Plan) -> Result<bool> {
         self.say(&summary(plan))?;
         let answer = self.ask("Run these steps? [y/N]: ")?;
         Ok(matches!(answer.as_str(), "y" | "Y" | "yes" | "YES" | "Yes"))

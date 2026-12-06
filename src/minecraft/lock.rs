@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use anyhow::{Result, bail};
+
 pub fn lock_path(ci: bool, home: &Path, var: &dyn Fn(&str) -> Option<String>) -> PathBuf {
     let non_empty = |name: &str| var(name).filter(|value| !value.is_empty());
     if let Some(path) = non_empty("MINECRAFT_UPDATE_LOCK") {
@@ -23,12 +25,12 @@ pub struct Lock {
     owner: String,
 }
 
-fn unavailable(path: &Path, reason: &str, ci: bool) -> Result<Option<Lock>, String> {
+fn unavailable(path: &Path, reason: &str, ci: bool) -> Result<Option<Lock>> {
     if ci {
-        return Err(format!(
+        bail!(
             "error: could not acquire the minecraft update lock {}: {reason}",
             path.display()
-        ));
+        );
     }
     eprintln!(
         "warning: could not acquire the minecraft update lock {}: {reason}; skipping the minecraft update",
@@ -44,7 +46,7 @@ fn first_line(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-pub fn acquire(path: &Path, ci: bool) -> Result<Option<Lock>, String> {
+pub fn acquire(path: &Path, ci: bool) -> Result<Option<Lock>> {
     let parent = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),

@@ -1,6 +1,8 @@
+use anyhow::Result;
+
 use crate::context::Context;
 
-pub fn update_macos(context: &mut Context) -> Result<(), String> {
+pub fn update_macos(context: &mut Context) -> Result<()> {
     if context.skip_updates || !context.is_darwin() {
         return Ok(());
     }
@@ -10,7 +12,7 @@ pub fn update_macos(context: &mut Context) -> Result<(), String> {
         .status()
 }
 
-pub fn update_ubuntu(context: &mut Context) -> Result<(), String> {
+pub fn update_ubuntu(context: &mut Context) -> Result<()> {
     if context.skip_updates || !context.is_linux() {
         return Ok(());
     }

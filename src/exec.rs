@@ -4,6 +4,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 
+use anyhow::{Context as _, Result, anyhow};
+
 use crate::context::Secret;
 
 pub const INHERITED_SECRETS: &[&str] = &[
@@ -54,11 +56,10 @@ impl Runner {
         &self.path
     }
 
-    pub fn prepend_path(&mut self, directories: &[PathBuf]) -> Result<(), String> {
+    pub fn prepend_path(&mut self, directories: &[PathBuf]) -> Result<()> {
         let mut entries: Vec<PathBuf> = directories.to_vec();
         entries.extend(std::env::split_paths(&self.path));
-        self.path = std::env::join_paths(entries)
-            .map_err(|error| format!("cannot extend PATH: {error}"))?;
+        self.path = std::env::join_paths(entries).context("cannot extend PATH")?;
         Ok(())
     }
 
@@ -263,7 +264,7 @@ impl<'a> Cmd<'a> {
         command
     }
 
-    fn spawn(self, stdout: Stdio, stderr: Stdio) -> Result<(std::process::Child, String), String> {
+    fn spawn(self, stdout: Stdio, stderr: Stdio) -> Result<(std::process::Child, String)> {
         if self.runner.trace {
             eprintln!("+ {}", self.display());
         }
@@ -292,7 +293,7 @@ impl<'a> Cmd<'a> {
 
         let mut child = command
             .spawn()
-            .map_err(|error| format!("cannot run {description}: {error}"))?;
+            .with_context(|| format!("cannot run {description}"))?;
 
         if let Some(bytes) = feed {
             let mut stdin = child.stdin.take().expect("piped stdin");
@@ -312,7 +313,7 @@ impl<'a> Cmd<'a> {
         }
     }
 
-    pub fn status(self) -> Result<(), String> {
+    pub fn status(self) -> Result<()> {
         let (status, description) = self.wait()?;
         if status.success() {
             Ok(())
@@ -321,49 +322,49 @@ impl<'a> Cmd<'a> {
         }
     }
 
-    pub fn succeeds(self) -> Result<bool, String> {
+    pub fn succeeds(self) -> Result<bool> {
         Ok(self.wait()?.0.success())
     }
 
-    fn wait(self) -> Result<(ExitStatus, String), String> {
+    fn wait(self) -> Result<(ExitStatus, String)> {
         let stdout = Self::redirect(self.stdout_null);
         let stderr = Self::redirect(self.stderr_null);
         let (mut child, description) = self.spawn(stdout, stderr)?;
         let status = child
             .wait()
-            .map_err(|error| format!("cannot wait for {description}: {error}"))?;
+            .with_context(|| format!("cannot wait for {description}"))?;
         Ok((status, description))
     }
 
-    pub fn output(self) -> Result<String, String> {
+    pub fn output(self) -> Result<String> {
         let stderr = Self::redirect(self.stderr_null);
         let (child, description) = self.spawn(Stdio::piped(), stderr)?;
         let output = child
             .wait_with_output()
-            .map_err(|error| format!("cannot wait for {description}: {error}"))?;
+            .with_context(|| format!("cannot wait for {description}"))?;
         if !output.status.success() {
             return Err(failure(&description, output.status));
         }
-        String::from_utf8(output.stdout).map_err(|_| format!("{description} printed invalid UTF-8"))
+        String::from_utf8(output.stdout).map_err(|_| anyhow!("{description} printed invalid UTF-8"))
     }
 
-    pub fn read(self) -> Result<(bool, String), String> {
+    pub fn read(self) -> Result<(bool, String)> {
         let stderr = Self::redirect(self.stderr_null);
         let (child, description) = self.spawn(Stdio::piped(), stderr)?;
         let output = child
             .wait_with_output()
-            .map_err(|error| format!("cannot wait for {description}: {error}"))?;
+            .with_context(|| format!("cannot wait for {description}"))?;
         Ok((
             output.status.success(),
             String::from_utf8_lossy(&output.stdout).into_owned(),
         ))
     }
 
-    pub fn capture(self) -> Result<Output, String> {
+    pub fn capture(self) -> Result<Output> {
         let (child, description) = self.spawn(Stdio::piped(), Stdio::piped())?;
         let output = child
             .wait_with_output()
-            .map_err(|error| format!("cannot wait for {description}: {error}"))?;
+            .with_context(|| format!("cannot wait for {description}"))?;
         Ok(Output {
             status: output.status,
             stdout: output.stdout,
@@ -372,10 +373,10 @@ impl<'a> Cmd<'a> {
     }
 }
 
-fn failure(description: &str, status: ExitStatus) -> String {
+fn failure(description: &str, status: ExitStatus) -> anyhow::Error {
     match status.code() {
-        Some(code) => format!("{description} exited with status {code}"),
-        None => format!("{description} was terminated by a signal"),
+        Some(code) => anyhow!("{description} exited with status {code}"),
+        None => anyhow!("{description} was terminated by a signal"),
     }
 }
 

@@ -1,22 +1,24 @@
 use std::time::Duration;
 
+use anyhow::Result;
+
 use crate::context::Context;
 
-pub fn update_rust(context: &mut Context) -> Result<(), String> {
+pub fn update_rust(context: &mut Context) -> Result<()> {
     if context.skip_updates {
         return Ok(());
     }
     context.command("rustup").arg("update").status()
 }
 
-pub fn update_opencode_plugins(context: &mut Context) -> Result<(), String> {
+pub fn update_opencode_plugins(context: &mut Context) -> Result<()> {
     update_opencode_plugins_with(context, Duration::from_secs(2))
 }
 
 const OPENCODE: &str = "opencode2";
 const MAX_ATTEMPTS: u32 = 15;
 
-fn update_opencode_plugins_with(context: &mut Context, delay: Duration) -> Result<(), String> {
+fn update_opencode_plugins_with(context: &mut Context, delay: Duration) -> Result<()> {
     if context.skip_updates || context.runner.find(OPENCODE).is_none() {
         return Ok(());
     }

@@ -10,9 +10,11 @@ mod os_update;
 pub(crate) mod secrets;
 mod tools;
 
+use anyhow::{Context as _, Result, bail};
+
 use crate::context::Context;
 
-pub type StepFn = fn(&mut Context) -> Result<(), String>;
+pub type StepFn = fn(&mut Context) -> Result<()>;
 
 pub struct Step {
     pub number: &'static str,
@@ -189,17 +191,17 @@ pub fn find(number: &str) -> Option<&'static Step> {
     STEPS.iter().find(|step| step.number == number)
 }
 
-pub fn run(context: &mut Context, step: &Step) -> Result<(), String> {
+pub fn run(context: &mut Context, step: &Step) -> Result<()> {
     if !(step.skippable && context.skip_updates) {
         for command in step.commands {
             if context.runner.find(command).is_none() {
-                return Err(format!(
+                bail!(
                     "step {} requires {command}, which is not on PATH",
                     step.label()
-                ));
+                );
             }
         }
     }
 
-    (step.run)(context).map_err(|error| format!("step {} failed: {error}", step.label()))
+    (step.run)(context).with_context(|| format!("step {} failed", step.label()))
 }

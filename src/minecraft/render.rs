@@ -1,9 +1,11 @@
 use std::path::Path;
 
+use anyhow::{Context as _, Result, bail};
+
 use super::pack::{cut, loader_pairs, read_fields, sync_pack_versions};
 use super::remote::Remote;
 
-pub fn loaders(minecraft: &Path, remote: &dyn Remote) -> Result<String, String> {
+pub fn loaders(minecraft: &Path, remote: &dyn Remote) -> Result<String> {
     let mut pairs: Vec<String> = loader_pairs(minecraft)?
         .iter()
         .map(|line| cut(line, 2))
@@ -36,25 +38,17 @@ pub fn loaders(minecraft: &Path, remote: &dyn Remote) -> Result<String, String> 
     Ok(out)
 }
 
-pub fn installer_name(
-    loader: &str,
-    minecraft_version: &str,
-    version: &str,
-) -> Result<String, String> {
+pub fn installer_name(loader: &str, minecraft_version: &str, version: &str) -> Result<String> {
     Ok(match loader {
         "fabric" => format!("fabric-installer-{version}.jar"),
         "quilt" => format!("quilt-installer-{version}.jar"),
         "neoforge" => format!("neoforge-{version}-installer.jar"),
         "forge" => format!("forge-{minecraft_version}-{version}-installer.jar"),
-        _ => return Err(format!("Unsupported loader: {loader}")),
+        _ => bail!("Unsupported loader: {loader}"),
     })
 }
 
-pub fn installer_url(
-    loader: &str,
-    minecraft_version: &str,
-    version: &str,
-) -> Result<String, String> {
+pub fn installer_url(loader: &str, minecraft_version: &str, version: &str) -> Result<String> {
     Ok(match loader {
         "fabric" => format!(
             "https://maven.fabricmc.net/net/fabricmc/fabric-installer/{version}/fabric-installer-{version}.jar"
@@ -68,7 +62,7 @@ pub fn installer_url(
         "forge" => format!(
             "https://maven.minecraftforge.net/net/minecraftforge/forge/{minecraft_version}-{version}/forge-{minecraft_version}-{version}-installer.jar"
         ),
-        _ => return Err(format!("Unsupported loader: {loader}")),
+        _ => bail!("Unsupported loader: {loader}"),
     })
 }
 
@@ -79,7 +73,7 @@ fn installer_entry(
     loader: &str,
     minecraft_version: &str,
     version: &str,
-) -> Result<(), String> {
+) -> Result<()> {
     let name = installer_name(loader, minecraft_version, version)?;
     let url = installer_url(loader, minecraft_version, version)?;
     let hash = remote.installer_hash(&url)?;
@@ -94,13 +88,13 @@ fn loader_installers(
     remote: &dyn Remote,
     loader: &str,
     lines: &[&String],
-) -> Result<(), String> {
+) -> Result<()> {
     out.push_str(&format!("  {loader} = {{\n"));
     match loader {
         "fabric" | "quilt" => {
             let line = lines
                 .first()
-                .ok_or_else(|| format!("no {loader} versions were found"))?;
+                .with_context(|| format!("no {loader} versions were found"))?;
             let fields = read_fields(line, 3);
             let version = remote.installer_version(loader, &fields[2])?;
             installer_entry(out, remote, "    ", loader, &fields[1], &version)?;
@@ -136,7 +130,7 @@ fn loader_installers(
     Ok(())
 }
 
-pub fn installers(minecraft: &Path, remote: &dyn Remote) -> Result<String, String> {
+pub fn installers(minecraft: &Path, remote: &dyn Remote) -> Result<String> {
     let pairs = loader_pairs(minecraft)?;
 
     if pairs.is_empty() {

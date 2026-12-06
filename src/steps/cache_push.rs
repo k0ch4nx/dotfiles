@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use anyhow::{Result, anyhow, bail};
+
 use crate::context::{Context, StorePath};
 use crate::scalr::{self, Mode};
 
@@ -23,13 +25,13 @@ impl Options {
 
 const SIGN_CHUNK: usize = 500;
 
-pub fn run(ctx: &mut Context) -> Result<(), String> {
+pub fn run(ctx: &mut Context) -> Result<()> {
     let result = run_with(ctx, &Options::from_env());
     ctx.secrets.nix_cache_private_key = None;
     result
 }
 
-fn run_with(ctx: &Context, options: &Options) -> Result<(), String> {
+fn run_with(ctx: &Context, options: &Options) -> Result<()> {
     let r2 = scalr::read_r2_outputs(ctx, Mode::ReadWrite)?;
     let cache = r2.cache_url("");
 
@@ -56,7 +58,7 @@ fn run_with(ctx: &Context, options: &Options) -> Result<(), String> {
         }
     }
     if !available {
-        return Err("Terraform outputs did not provide usable R2 write credentials.".into());
+        bail!("Terraform outputs did not provide usable R2 write credentials.");
     }
 
     let closure = closure(ctx, options.target.as_deref(), "cache-push")?;
@@ -67,7 +69,7 @@ fn run_with(ctx: &Context, options: &Options) -> Result<(), String> {
     let copy = if ctx.is_darwin() {
         let root_nix = ctx.nix_profile_bin("nix");
         if !is_executable(&root_nix) {
-            return Err(format!("{} is not executable", root_nix.display()));
+            bail!("{} is not executable", root_nix.display());
         }
         ctx.command("sudo")
             .args([
@@ -94,12 +96,7 @@ fn run_with(ctx: &Context, options: &Options) -> Result<(), String> {
     .status()
 }
 
-fn sign(
-    ctx: &Context,
-    options: &Options,
-    closure: &[StorePath],
-    manifest: &str,
-) -> Result<(), String> {
+fn sign(ctx: &Context, options: &Options, closure: &[StorePath], manifest: &str) -> Result<()> {
     if let Some(key) = &ctx.secrets.nix_cache_private_key {
         for chunk in closure.chunks(SIGN_CHUNK) {
             ctx.command("nix")
@@ -116,7 +113,7 @@ fn sign(
         .as_ref()
         .filter(|file| std::fs::File::open(file).is_ok());
     let Some(key_file) = readable else {
-        return Err("Nix cache private key is not available.".into());
+        bail!("Nix cache private key is not available.");
     };
     ctx.command("nix")
         .args(["store", "sign", "--key-file"])
@@ -137,10 +134,10 @@ pub(crate) fn closure(
     ctx: &Context,
     target: Option<&str>,
     purpose: &str,
-) -> Result<Vec<StorePath>, String> {
+) -> Result<Vec<StorePath>> {
     let text = if let Some(file) = &ctx.closure_file {
         std::fs::read_to_string(file).map_err(|_| {
-            format!(
+            anyhow!(
                 "Nix cache closure manifest is not readable: {}",
                 file.display()
             )
@@ -158,7 +155,7 @@ pub(crate) fn closure(
                 } else if ctx.is_linux() && ctx.platform.wsl {
                     format!("{flake}#configurationBuilds.ubuntu-wsl.home")
                 } else {
-                    return Err(format!("Unsupported local platform for {purpose}."));
+                    bail!("Unsupported local platform for {purpose}.");
                 }
             }
         };
@@ -188,11 +185,11 @@ pub(crate) fn closure(
 
 const TARGET_ERROR: &str = "NIX_CACHE_TARGET must be git+file:///<absolute path>[#<attribute>] or github:<owner>/<repo>[/<ref>][#<attribute>] without credentials, queries or percent-encoding.";
 
-fn check_flake_target(target: &str) -> Result<(), String> {
+fn check_flake_target(target: &str) -> Result<()> {
     if is_safe_flake_target(target) {
         Ok(())
     } else {
-        Err(TARGET_ERROR.into())
+        bail!(TARGET_ERROR)
     }
 }
 

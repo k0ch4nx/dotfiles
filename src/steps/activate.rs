@@ -1,15 +1,17 @@
 use std::path::PathBuf;
 
+use anyhow::{Context as _, Result, bail};
+
 use crate::context::{Context, StorePath};
 
 const DARWIN_SYSTEM_PROFILE: &str = "/nix/var/nix/profiles/system";
 
-pub fn run(context: &mut Context) -> Result<(), String> {
+pub fn run(context: &mut Context) -> Result<()> {
     let system = context
         .results
         .system
         .clone()
-        .ok_or("DOTFILES_SYSTEM_RESULT is not set; run 060 first")?;
+        .context("DOTFILES_SYSTEM_RESULT is not set; run 060 first")?;
 
     if context.is_darwin() {
         context
@@ -30,7 +32,7 @@ pub fn run(context: &mut Context) -> Result<(), String> {
             .results
             .home
             .clone()
-            .ok_or("DOTFILES_HOME_RESULT is not set; run 060 first")?;
+            .context("DOTFILES_HOME_RESULT is not set; run 060 first")?;
         context
             .command("sudo")
             .arg(system.path().join("bin/register-profile"))
@@ -41,19 +43,18 @@ pub fn run(context: &mut Context) -> Result<(), String> {
             .status()?;
         context.command(home.path().join("activate")).status()?;
     } else {
-        return Err(format!("cannot activate on {}", context.platform));
+        bail!("cannot activate on {}", context.platform);
     }
 
     use_activated_profiles(context, &system)
 }
 
-fn assert_agenix_env_files_live(context: &Context) -> Result<(), String> {
+fn assert_agenix_env_files_live(context: &Context) -> Result<()> {
     let directory = context.dotfiles_dir.join("secrets/env");
     let mut names = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&directory) {
         for entry in entries {
-            let entry =
-                entry.map_err(|error| format!("cannot read {}: {error}", directory.display()))?;
+            let entry = entry.with_context(|| format!("cannot read {}", directory.display()))?;
             if let Some(name) = entry
                 .file_name()
                 .to_str()
@@ -76,13 +77,13 @@ fn assert_agenix_env_files_live(context: &Context) -> Result<(), String> {
             .map(|metadata| metadata.is_file())
             .unwrap_or(false);
         if !is_link || !is_file {
-            return Err(format!("agenix environment secret is unavailable: {name}"));
+            bail!("agenix environment secret is unavailable: {name}");
         }
     }
     Ok(())
 }
 
-fn use_activated_profiles(context: &mut Context, system: &StorePath) -> Result<(), String> {
+fn use_activated_profiles(context: &mut Context, system: &StorePath) -> Result<()> {
     let directories: Vec<PathBuf> = if context.is_darwin() {
         let user = context.require_user()?;
         vec![
@@ -98,16 +99,13 @@ fn use_activated_profiles(context: &mut Context, system: &StorePath) -> Result<(
             .results
             .home
             .as_ref()
-            .ok_or("DOTFILES_HOME_RESULT is not set")?;
+            .context("DOTFILES_HOME_RESULT is not set")?;
         vec![home.path().join("home-path/bin")]
     };
 
     for directory in &directories {
         if !directory.is_dir() {
-            return Err(format!(
-                "the activated generation has no {}",
-                directory.display()
-            ));
+            bail!("the activated generation has no {}", directory.display());
         }
     }
     context.runner.prepend_path(&directories)

@@ -2,10 +2,12 @@ use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
+use anyhow::{Context as _, Result, bail};
+
 use crate::context::Context;
 use crate::scalr::{self, Mode, R2Credentials};
 
-pub fn run(ctx: &mut Context) -> Result<(), String> {
+pub fn run(ctx: &mut Context) -> Result<()> {
     let system = ctx
         .command("nix")
         .args([
@@ -22,7 +24,7 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
     {
-        return Err(format!("Unexpected Nix system: {system:?}"));
+        bail!("Unexpected Nix system: {system:?}");
     }
 
     let credentials = ctx
@@ -39,10 +41,10 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
             parent.to_owned()
         }
         _ => {
-            return Err(format!(
+            bail!(
                 "The R2 credentials file must be an absolute path: {}",
                 credentials.display()
-            ));
+            );
         }
     };
 
@@ -50,17 +52,15 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => {
-            return Err(format!(
-                "cannot remove {}: {error}",
-                ctx.cache_disable_file.display()
-            ));
+            return Err(error)
+                .with_context(|| format!("cannot remove {}", ctx.cache_disable_file.display()));
         }
     }
 
     let ro = scalr::read_r2_outputs(ctx, Mode::ReadOnly)?;
     let rw = scalr::read_r2_outputs(ctx, Mode::ReadWrite)?;
     if ro.bucket != rw.bucket || ro.endpoint != rw.endpoint {
-        return Err("The read-only and read-write R2 outputs disagree.".into());
+        bail!("The read-only and read-write R2 outputs disagree.");
     }
     let cache_url = ro.cache_url("&priority=30");
 
@@ -71,7 +71,7 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
 
     let root_nix = ctx.nix_profile_bin("nix");
     if !is_executable(&root_nix) {
-        return Err(format!("{} is not executable", root_nix.display()));
+        bail!("{} is not executable", root_nix.display());
     }
 
     if !store_info(ctx, &root_nix, &rw_file, &cache_url)? {
@@ -102,7 +102,7 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
             .command("sudo")
             .args(["systemctl", "restart", "nix-daemon.service"])
             .status()?,
-        other => return Err(format!("Unsupported Nix system: {other}")),
+        other => bail!("Unsupported Nix system: {other}"),
     }
 
     if !store_info(ctx, &root_nix, &credentials, &cache_url)? {
@@ -111,12 +111,7 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
     Ok(())
 }
 
-fn store_info(
-    ctx: &Context,
-    root_nix: &Path,
-    credentials: &Path,
-    url: &str,
-) -> Result<bool, String> {
+fn store_info(ctx: &Context, root_nix: &Path, credentials: &Path, url: &str) -> Result<bool> {
     let mut assignment = std::ffi::OsString::from("AWS_SHARED_CREDENTIALS_FILE=");
     assignment.push(credentials);
     ctx.command("sudo")
@@ -134,20 +129,15 @@ fn store_info(
         .succeeds()
 }
 
-fn unavailable(ctx: &Context) -> Result<(), String> {
+fn unavailable(ctx: &Context) -> Result<()> {
     if !ctx.ci {
-        return Err("The R2 Nix cache is unavailable.".into());
+        bail!("The R2 Nix cache is unavailable.");
     }
     std::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(&ctx.cache_disable_file)
-        .map_err(|error| {
-            format!(
-                "cannot create {}: {error}",
-                ctx.cache_disable_file.display()
-            )
-        })?;
+        .with_context(|| format!("cannot create {}", ctx.cache_disable_file.display()))?;
     eprintln!("R2 Nix cache is unavailable; continuing the CI build without it.");
     Ok(())
 }
@@ -170,25 +160,25 @@ fn is_executable(path: &Path) -> bool {
 struct PrivateDir(tempfile::TempDir);
 
 impl PrivateDir {
-    fn new() -> Result<Self, String> {
+    fn new() -> Result<Self> {
         tempfile::Builder::new()
             .prefix("dotfiles-r2-")
             .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700))
             .tempdir()
             .map(Self)
-            .map_err(|error| format!("cannot create a private temporary directory: {error}"))
+            .context("cannot create a private temporary directory")
     }
 
-    fn write(&self, name: &str, contents: &str) -> Result<PathBuf, String> {
+    fn write(&self, name: &str, contents: &str) -> Result<PathBuf> {
         let path = self.0.path().join(name);
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .mode(0o600)
             .open(&path)
-            .map_err(|error| format!("cannot create {}: {error}", path.display()))?;
+            .with_context(|| format!("cannot create {}", path.display()))?;
         file.write_all(contents.as_bytes())
-            .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+            .with_context(|| format!("cannot write {}", path.display()))?;
         Ok(path)
     }
 }

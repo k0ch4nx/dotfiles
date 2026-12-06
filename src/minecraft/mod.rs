@@ -7,13 +7,15 @@ mod tree;
 
 use std::path::{Path, PathBuf};
 
+use anyhow::{Context as _, Result, bail};
+
 use crate::context::Context;
 
-pub fn run(ctx: &mut Context) -> Result<(), String> {
+pub fn run(ctx: &mut Context) -> Result<()> {
     run_with(ctx, &|name| std::env::var(name).ok())
 }
 
-fn run_with(ctx: &Context, var: &dyn Fn(&str) -> Option<String>) -> Result<(), String> {
+fn run_with(ctx: &Context, var: &dyn Fn(&str) -> Option<String>) -> Result<()> {
     if ctx.skip_updates {
         return Ok(());
     }
@@ -31,7 +33,7 @@ fn run_with(ctx: &Context, var: &dyn Fn(&str) -> Option<String>) -> Result<(), S
     if !ctx.ci {
         eprintln!("warning: the minecraft update failed; keeping the committed minecraft data");
     }
-    Err("the minecraft update failed".to_owned())
+    bail!("the minecraft update failed")
 }
 
 #[derive(Default)]
@@ -70,7 +72,7 @@ fn update(ctx: &Context, var: &dyn Fn(&str) -> Option<String>) -> bool {
         Ok(Some(lock)) => lock,
         Ok(None) => return true,
         Err(message) => {
-            eprintln!("{message}");
+            eprintln!("{message:#}");
             return false;
         }
     };
@@ -82,16 +84,15 @@ fn update(ctx: &Context, var: &dyn Fn(&str) -> Option<String>) -> bool {
     let mut workspace = Workspace::default();
     let result = stage_and_publish(ctx, &temp, var("NIX_CONFIG"), &mut workspace);
     if let Err(message) = &result {
-        eprintln!("{message}");
+        eprintln!("{message:#}");
     }
     workspace.cleanup(result.is_err());
     lock.release();
     result.is_ok()
 }
 
-fn write_file(path: &Path, content: &str) -> Result<(), String> {
-    std::fs::write(path, content)
-        .map_err(|error| format!("cannot write {}: {error}", path.display()))
+fn write_file(path: &Path, content: &str) -> Result<()> {
+    std::fs::write(path, content).with_context(|| format!("cannot write {}", path.display()))
 }
 
 fn stage_and_publish(
@@ -99,7 +100,7 @@ fn stage_and_publish(
     temp: &Path,
     caller_nix_config: Option<String>,
     workspace: &mut Workspace,
-) -> Result<(), String> {
+) -> Result<()> {
     let repository = &ctx.dotfiles_dir;
     let minecraft = repository.join("minecraft");
 
@@ -144,7 +145,7 @@ fn stage_and_publish(
     )
 }
 
-fn update_packs(minecraft: &Path, tools: &remote::Tools) -> Result<(), String> {
+fn update_packs(minecraft: &Path, tools: &remote::Tools) -> Result<()> {
     for pack in pack::pack_directories(minecraft) {
         for name in pack::pack_files(&pack)? {
             tools.packwiz(&pack, &["update".as_ref(), "-y".as_ref(), name.as_os_str()])?;

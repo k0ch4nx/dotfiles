@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use anyhow::{Context as _, Result};
+
 use crate::platform::Platform;
 
 pub struct HostSpec {
@@ -51,16 +53,16 @@ fn is_safe_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
-fn list_directories(path: &Path) -> Result<Vec<String>, String> {
-    let entries = std::fs::read_dir(path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+fn list_directories(path: &Path) -> Result<Vec<String>> {
+    let entries =
+        std::fs::read_dir(path).with_context(|| format!("cannot read {}", path.display()))?;
 
     let mut names = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        let entry = entry.with_context(|| format!("cannot read {}", path.display()))?;
         let is_directory = entry
             .file_type()
-            .map_err(|error| format!("cannot inspect {}: {error}", entry.path().display()))?
+            .with_context(|| format!("cannot inspect {}", entry.path().display()))?
             .is_dir();
         if let (true, Some(name)) = (is_directory, entry.file_name().to_str())
             && is_safe_name(name)
@@ -105,7 +107,7 @@ fn incompatibility(spec: Option<&HostSpec>, platform: &Platform) -> Option<Strin
     None
 }
 
-pub fn discover(dotfiles_dir: &Path, platform: &Platform) -> Result<Vec<Host>, String> {
+pub fn discover(dotfiles_dir: &Path, platform: &Platform) -> Result<Vec<Host>> {
     let hosts_dir = dotfiles_dir.join("nix/hosts");
     let mut hosts = Vec::new();
 

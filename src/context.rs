@@ -1,6 +1,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use anyhow::{Context as _, Result, anyhow};
 use secrecy::{ExposeSecret, SecretString};
 
 use crate::exec::{Cmd, Runner};
@@ -40,8 +41,8 @@ pub const GITHUB_TOKEN_VAR: &str = "GH_TOKEN";
 pub struct StorePath(PathBuf);
 
 impl StorePath {
-    pub fn parse(value: &str) -> Result<Self, String> {
-        let invalid = || format!("not a Nix store path: {value:?}");
+    pub fn parse(value: &str) -> Result<Self> {
+        let invalid = || anyhow!("not a Nix store path: {value:?}");
         let name = value.strip_prefix("/nix/store/").ok_or_else(invalid)?;
         let (hash, rest) = name.split_at_checked(32).ok_or_else(invalid)?;
         let valid = hash
@@ -92,7 +93,7 @@ impl Context {
         platform: Platform,
         runner: Runner,
         var: impl Fn(&str) -> Option<String>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self> {
         let non_empty = |name: &str| var(name).filter(|value| !value.is_empty());
         let secret = |name: &str| non_empty(name).map(Secret::new);
         let result = |name: &str| {
@@ -107,7 +108,7 @@ impl Context {
             user: non_empty("DOTFILES_USER"),
             home: non_empty("HOME")
                 .map(PathBuf::from)
-                .ok_or("HOME is not set")?,
+                .context("HOME is not set")?,
             platform,
             ci: var("GITHUB_ACTIONS").as_deref() == Some("true"),
             skip_updates: var("SKIP_UPDATES").as_deref() == Some("1"),
@@ -129,7 +130,7 @@ impl Context {
         })
     }
 
-    pub fn from_env(dotfiles_dir: PathBuf, platform: Platform) -> Result<Self, String> {
+    pub fn from_env(dotfiles_dir: PathBuf, platform: Platform) -> Result<Self> {
         Self::from_vars(dotfiles_dir, platform, Runner::from_env(), |name| {
             std::env::var(name).ok()
         })
@@ -139,16 +140,12 @@ impl Context {
         self.runner.command(program)
     }
 
-    pub fn require_host(&self) -> Result<&str, String> {
-        self.host
-            .as_deref()
-            .ok_or_else(|| "DOTFILES_HOST is not set".to_owned())
+    pub fn require_host(&self) -> Result<&str> {
+        self.host.as_deref().context("DOTFILES_HOST is not set")
     }
 
-    pub fn require_user(&self) -> Result<&str, String> {
-        self.user
-            .as_deref()
-            .ok_or_else(|| "DOTFILES_USER is not set".to_owned())
+    pub fn require_user(&self) -> Result<&str> {
+        self.user.as_deref().context("DOTFILES_USER is not set")
     }
 
     pub fn is_darwin(&self) -> bool {

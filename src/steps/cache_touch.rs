@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::time::Duration;
 
+use anyhow::{Context as _, Result, anyhow, bail};
 use rayon::prelude::*;
 
 use crate::context::{Context, Secret, StorePath};
@@ -43,11 +44,11 @@ fn unix_now() -> u64 {
         .unwrap_or_default()
 }
 
-pub fn run(ctx: &mut Context) -> Result<(), String> {
+pub fn run(ctx: &mut Context) -> Result<()> {
     run_with(ctx, &Options::from_env())
 }
 
-fn run_with(ctx: &Context, options: &Options) -> Result<(), String> {
+fn run_with(ctx: &Context, options: &Options) -> Result<()> {
     let r2 = scalr::read_r2_outputs(ctx, Mode::ReadWrite)?;
 
     let touch_id = match &options.touch_id {
@@ -55,7 +56,9 @@ fn run_with(ctx: &Context, options: &Options) -> Result<(), String> {
         None => default_touch_id((options.now)()),
     };
     if !is_touch_id(&touch_id) {
-        return Err("R2_TOUCH_ID must contain 1-128 letters, numbers, periods, colons, underscores, or hyphens.".into());
+        bail!(
+            "R2_TOUCH_ID must contain 1-128 letters, numbers, periods, colons, underscores, or hyphens."
+        );
     }
 
     let aws = match &options.aws {
@@ -86,9 +89,8 @@ fn run_with(ctx: &Context, options: &Options) -> Result<(), String> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
     {
-        return Err(
+        bail!(
             "R2_TOUCH_SCOPE must contain only letters, numbers, periods, underscores, or hyphens."
-                .into(),
         );
     }
     let marker = format!("_touch/{scope}");
@@ -106,7 +108,7 @@ fn run_with(ctx: &Context, options: &Options) -> Result<(), String> {
     touch.refresh_closure(ctx, &closure, &marker)
 }
 
-fn build_aws(ctx: &Context) -> Result<PathBuf, String> {
+fn build_aws(ctx: &Context) -> Result<PathBuf> {
     let out = ctx
         .command("nix")
         .args([
@@ -121,7 +123,7 @@ fn build_aws(ctx: &Context) -> Result<PathBuf, String> {
         .path()
         .join("bin/aws");
     if !aws.is_file() {
-        return Err(format!("{} is not executable", aws.display()));
+        bail!("{} is not executable", aws.display());
     }
     Ok(aws)
 }
@@ -164,10 +166,7 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (year, month, day)
 }
 
-fn parallel<T: Sync, R: Send>(
-    items: &[T],
-    job: impl Fn(&T) -> R + Sync + Send,
-) -> Result<Vec<R>, String> {
+fn parallel<T: Sync, R: Send>(items: &[T], job: impl Fn(&T) -> R + Sync + Send) -> Result<Vec<R>> {
     if items.is_empty() {
         return Ok(Vec::new());
     }
@@ -175,7 +174,7 @@ fn parallel<T: Sync, R: Send>(
         .num_threads(WORKERS.min(items.len()))
         .thread_name(|index| format!("touch-worker-{index}"))
         .build()
-        .map_err(|error| format!("cannot start touch workers: {error}"))?;
+        .context("cannot start touch workers")?;
     Ok(pool.install(|| items.par_iter().map(job).collect()))
 }
 
@@ -235,26 +234,26 @@ impl Touch {
             .stdin_null()
     }
 
-    fn retry<T>(&self, mut attempt: impl FnMut() -> Result<T, String>) -> Result<T, String> {
-        let mut last = String::new();
-        for index in 0..ATTEMPTS {
+    fn retry<T>(&self, mut attempt: impl FnMut() -> Result<T>) -> Result<T> {
+        let mut index = 0;
+        loop {
             match attempt() {
                 Ok(value) => return Ok(value),
-                Err(error) => last = error,
-            }
-            if index + 1 < ATTEMPTS {
-                (self.sleep)(Duration::from_secs(1));
+                Err(error) if index + 1 >= ATTEMPTS => return Err(error),
+                Err(_) => {
+                    (self.sleep)(Duration::from_secs(1));
+                    index += 1;
+                }
             }
         }
-        Err(last)
     }
 
-    fn run_aws(&self, command: Cmd<'_>) -> Result<String, String> {
+    fn run_aws(&self, command: Cmd<'_>) -> Result<String> {
         let output = command.capture()?;
         if output.success() {
             Ok(output.stdout_text())
         } else {
-            Err(one_line(&output.stderr))
+            Err(anyhow!(one_line(&output.stderr)))
         }
     }
 
@@ -272,6 +271,7 @@ impl Touch {
         let epoch = match self.run_aws(command) {
             Ok(epoch) => epoch,
             Err(error) => {
+                let error = format!("{error:#}");
                 if !error.contains("404") && !error.contains("NoSuchKey") {
                     eprintln!("Warning: failed to read the touch marker {marker}: {error}");
                 }
@@ -288,18 +288,24 @@ impl Touch {
         (self.now)().checked_sub(epoch.parse().ok()?)
     }
 
-    fn read_narinfo(&self, hash: &str) -> Result<String, String> {
+    fn read_narinfo(&self, hash: &str) -> Result<String> {
         self.retry(|| {
             self.aws("s3", "cp")
                 .arg(format!("s3://{}/{hash}.narinfo", self.bucket))
                 .arg("-")
                 .stderr_null()
                 .read()
-                .and_then(|(ok, text)| if ok { Ok(text) } else { Err(String::new()) })
+                .and_then(|(ok, text)| {
+                    if ok {
+                        Ok(text)
+                    } else {
+                        Err(anyhow!("cannot read the narinfo"))
+                    }
+                })
         })
     }
 
-    fn copy_object(&self, key: &str) -> Result<(), String> {
+    fn copy_object(&self, key: &str) -> Result<()> {
         self.retry(|| {
             let command = self.aws("s3api", "copy-object").args([
                 "--bucket",
@@ -317,34 +323,29 @@ impl Touch {
         })
     }
 
-    fn head_object(&self, key: &str) -> Result<(), String> {
+    fn head_object(&self, key: &str) -> Result<()> {
         let command =
             self.aws("s3api", "head-object")
                 .args(["--bucket", &self.bucket, "--key", key]);
         self.run_aws(command).map(drop)
     }
 
-    fn refresh_closure(
-        &self,
-        ctx: &Context,
-        closure: &[StorePath],
-        marker: &str,
-    ) -> Result<(), String> {
+    fn refresh_closure(&self, ctx: &Context, closure: &[StorePath], marker: &str) -> Result<()> {
         let resolved = parallel(closure, |path| {
             let hash = store_hash(path);
             let narinfo = self.read_narinfo(hash).unwrap_or_default();
             narinfo_url(&narinfo)
                 .map(|url| (hash.to_owned(), url))
-                .ok_or_else(|| format!("read {hash}.narinfo"))
+                .ok_or_else(|| anyhow!("read {hash}.narinfo"))
         })?;
         let (resolved, unresolved): (Vec<_>, Vec<_>) =
             resolved.into_iter().partition(Result::is_ok);
         if !unresolved.is_empty() {
             eprintln!("Failed to resolve cache objects:");
             for error in unresolved.into_iter().filter_map(Result::err) {
-                eprintln!("{error}");
+                eprintln!("{error:#}");
             }
-            return Err("Failed to resolve cache objects.".into());
+            bail!("Failed to resolve cache objects.");
         }
 
         let mut keys = BTreeSet::new();
@@ -361,10 +362,10 @@ impl Touch {
         let failures: Vec<Failure> = parallel(&keys, |key| {
             self.copy_object(key).err().map(|error| Failure {
                 key: key.clone(),
-                message: if error.is_empty() {
+                message: if format!("{error:#}").is_empty() {
                     format!("refresh {key}")
                 } else {
-                    format!("refresh {key}: {error}")
+                    format!("refresh {key}: {error:#}")
                 },
             })
         })?
@@ -395,12 +396,12 @@ impl Touch {
                 for line in &log {
                     eprintln!("{line}");
                 }
-                return Err("Failed to refresh cache objects.".into());
+                bail!("Failed to refresh cache objects.");
             }
         }
 
         if total == 0 {
-            return Err("No cache objects were refreshed; not updating the touch marker.".into());
+            bail!("No cache objects were refreshed; not updating the touch marker.");
         }
 
         self.retry(|| {
@@ -419,8 +420,8 @@ impl Touch {
             self.run_aws(command.stdout_null()).map(drop)
         })
         .map_err(|error| {
-            eprintln!("put-object {marker}: {error}");
-            format!("Failed to update the touch marker {marker}.")
+            eprintln!("put-object {marker}: {error:#}");
+            anyhow!("Failed to update the touch marker {marker}.")
         })?;
 
         println!("Refreshed {total} objects (marker {marker} updated).");
@@ -456,14 +457,15 @@ impl Touch {
             });
             match removed {
                 Ok(()) => log.push(format!("repair {nar_key}: removed {hash}.narinfo")),
-                Err(error) if error.is_empty() => {
-                    log.push(format!("repair {nar_key}: remove {hash}.narinfo failed"));
-                    ok = false;
-                }
                 Err(error) => {
-                    log.push(format!(
-                        "repair {nar_key}: remove {hash}.narinfo failed: {error}"
-                    ));
+                    let error = format!("{error:#}");
+                    if error.is_empty() {
+                        log.push(format!("repair {nar_key}: remove {hash}.narinfo failed"));
+                    } else {
+                        log.push(format!(
+                            "repair {nar_key}: remove {hash}.narinfo failed: {error}"
+                        ));
+                    }
                     ok = false;
                 }
             }
@@ -500,15 +502,14 @@ impl Touch {
                 .stdin_bytes(manifest.clone())
                 .capture()?;
             if !copy.success() {
-                return Err(format!("copy failed: {}", one_line(&copy.stderr)));
+                bail!("copy failed: {}", one_line(&copy.stderr));
             }
-            self.verify(hashes)
-                .map_err(|error| format!("verify failed: {error}"))
+            self.verify(hashes).context("verify failed")
         });
         let retouch = match copied {
             Ok(retouch) => retouch,
             Err(error) => {
-                log.push(format!("repair {nar_key}: {error}"));
+                log.push(format!("repair {nar_key}: {error:#}"));
                 return false;
             }
         };
@@ -521,7 +522,7 @@ impl Touch {
             match self.copy_object(key) {
                 Ok(()) => log.push(format!("repair {nar_key}: retouched {key}")),
                 Err(error) => {
-                    log.push(format!("repair {nar_key}: retouch {key} failed: {error}"));
+                    log.push(format!("repair {nar_key}: retouch {key} failed: {error:#}"));
                     ok = false;
                 }
             }
@@ -532,12 +533,12 @@ impl Touch {
         ok
     }
 
-    fn verify(&self, hashes: &BTreeSet<String>) -> Result<BTreeSet<String>, String> {
+    fn verify(&self, hashes: &BTreeSet<String>) -> Result<BTreeSet<String>> {
         let mut keys = BTreeSet::new();
         for hash in hashes {
             let narinfo = format!("{hash}.narinfo");
             self.head_object(&narinfo)
-                .map_err(|error| format!("head-object {narinfo}: {error}"))?;
+                .with_context(|| format!("head-object {narinfo}"))?;
             let text = self
                 .aws("s3", "cp")
                 .arg(format!("s3://{}/{narinfo}", self.bucket))
@@ -545,9 +546,9 @@ impl Touch {
                 .stderr_null()
                 .read()?
                 .1;
-            let url = narinfo_url(&text).ok_or_else(|| format!("no URL in {narinfo}"))?;
+            let url = narinfo_url(&text).with_context(|| format!("no URL in {narinfo}"))?;
             self.head_object(&url)
-                .map_err(|error| format!("head-object {url}: {error}"))?;
+                .with_context(|| format!("head-object {url}"))?;
             keys.insert(narinfo);
             keys.insert(url);
         }

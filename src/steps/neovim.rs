@@ -1,3 +1,5 @@
+use anyhow::Result;
+
 use crate::context::Context;
 
 const CI_HOOK_COMMAND: &str = r###"lua local f = update_neovim_lock; if type(f) ~= "function" then io.stderr:write("100-update-neovim-plugins: hook failed to load\n"); vim.cmd("cquit 1") else f() end"###;
@@ -152,7 +154,7 @@ else
 end
 "###;
 
-fn headless(context: &Context, lua: &str) -> Result<(), String> {
+fn headless(context: &Context, lua: &str) -> Result<()> {
     context
         .command("nvim")
         .args(["--headless", "-c", "luafile -"])
@@ -160,7 +162,7 @@ fn headless(context: &Context, lua: &str) -> Result<(), String> {
         .status()
 }
 
-pub fn update_plugins(context: &mut Context) -> Result<(), String> {
+pub fn update_plugins(context: &mut Context) -> Result<()> {
     if context.skip_updates {
         return Ok(());
     }
@@ -176,18 +178,18 @@ pub fn update_plugins(context: &mut Context) -> Result<(), String> {
         .status()
 }
 
-pub fn install_treesitter_parsers(context: &mut Context) -> Result<(), String> {
+pub fn install_treesitter_parsers(context: &mut Context) -> Result<()> {
     headless(context, INSTALL_PARSERS_LUA)
 }
 
-pub fn update_treesitter_parsers(context: &mut Context) -> Result<(), String> {
+pub fn update_treesitter_parsers(context: &mut Context) -> Result<()> {
     if context.skip_updates {
         return Ok(());
     }
     headless(context, UPDATE_PARSERS_LUA)
 }
 
-pub fn update_codediff(context: &mut Context) -> Result<(), String> {
+pub fn update_codediff(context: &mut Context) -> Result<()> {
     if context.skip_updates {
         return Ok(());
     }

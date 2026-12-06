@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use anyhow::{Result, anyhow, bail};
+
 use crate::inventory::Host;
 use crate::steps::{self, STEPS, Step};
 
@@ -11,7 +13,7 @@ pub struct Plan {
     pub steps: Vec<&'static Step>,
 }
 
-fn lookup(token: &str) -> Result<&'static Step, String> {
+fn lookup(token: &str) -> Result<&'static Step> {
     STEPS
         .iter()
         .find(|step| {
@@ -19,21 +21,21 @@ fn lookup(token: &str) -> Result<&'static Step, String> {
                 || step.name == token
                 || format!("{}-{}", step.number, step.name) == token
         })
-        .ok_or_else(|| format!("unknown step: {token}"))
+        .ok_or_else(|| anyhow!("unknown step: {token}"))
 }
 
 fn is_step_number(token: &str) -> bool {
     token.len() == 3 && token.bytes().all(|byte| byte.is_ascii_digit())
 }
 
-pub fn parse_selection(input: &str) -> Result<Vec<&'static Step>, String> {
+pub fn parse_selection(input: &str) -> Result<Vec<&'static Step>> {
     let tokens: Vec<&str> = input
         .split(|c: char| c == ',' || c.is_whitespace())
         .filter(|token| !token.is_empty())
         .collect();
 
     if tokens.is_empty() {
-        return Err("no steps were selected".to_owned());
+        bail!("no steps were selected");
     }
 
     let mut selected = vec![false; STEPS.len()];
@@ -50,7 +52,7 @@ pub fn parse_selection(input: &str) -> Result<Vec<&'static Step>, String> {
             let first = lookup(first)?;
             let last = lookup(last)?;
             if first.number > last.number {
-                return Err(format!("invalid step range: {token}"));
+                bail!("invalid step range: {token}");
             }
             for (index, step) in STEPS.iter().enumerate() {
                 if step.number >= first.number && step.number <= last.number {
@@ -75,7 +77,7 @@ pub fn parse_selection(input: &str) -> Result<Vec<&'static Step>, String> {
         .collect())
 }
 
-pub fn check_requirements(selection: &[&'static Step]) -> Result<(), String> {
+pub fn check_requirements(selection: &[&'static Step]) -> Result<()> {
     let mut problems = Vec::new();
     for step in selection {
         for required in step.requires {
@@ -92,27 +94,24 @@ pub fn check_requirements(selection: &[&'static Step]) -> Result<(), String> {
     if problems.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "the step selection is incomplete: {}",
-            problems.join("; ")
-        ))
+        bail!("the step selection is incomplete: {}", problems.join("; "))
     }
 }
 
-pub fn select_steps(input: &str) -> Result<Vec<&'static Step>, String> {
+pub fn select_steps(input: &str) -> Result<Vec<&'static Step>> {
     let selection = parse_selection(input)?;
     check_requirements(&selection)?;
     Ok(selection)
 }
 
-pub fn select_host<'a>(hosts: &'a [Host], name: &str) -> Result<&'a Host, String> {
+pub fn select_host<'a>(hosts: &'a [Host], name: &str) -> Result<&'a Host> {
     let host = hosts
         .iter()
         .find(|host| host.name == name)
-        .ok_or_else(|| format!("unknown host: {name}"))?;
+        .ok_or_else(|| anyhow!("unknown host: {name}"))?;
 
     match &host.unavailable {
-        Some(reason) => Err(format!("host {name} is unavailable: {reason}")),
+        Some(reason) => bail!("host {name} is unavailable: {reason}"),
         None => Ok(host),
     }
 }
@@ -125,17 +124,15 @@ pub fn default_host(hosts: &[Host]) -> Option<&Host> {
     }
 }
 
-pub fn select_user(host: &Host, name: &str, current_user: Option<&str>) -> Result<String, String> {
+pub fn select_user(host: &Host, name: &str, current_user: Option<&str>) -> Result<String> {
     if !host.users.iter().any(|user| user == name) {
-        return Err(format!("host {} has no user {name}", host.name));
+        bail!("host {} has no user {name}", host.name);
     }
 
     match current_user {
         Some(current) if current == name => Ok(name.to_owned()),
-        Some(current) => Err(format!(
-            "user {name} does not match the current user {current}"
-        )),
-        None => Err("cannot determine the current user with `id -un`".to_owned()),
+        Some(current) => bail!("user {name} does not match the current user {current}"),
+        None => bail!("cannot determine the current user with `id -un`"),
     }
 }
 

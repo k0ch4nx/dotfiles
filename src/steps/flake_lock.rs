@@ -1,3 +1,5 @@
+use anyhow::{Result, bail};
+
 use crate::context::{
     Context, GITHUB_TOKEN_VAR, NIX_CACHE_PRIVATE_KEY_VAR, SCALR_TOKEN_VAR, Secret,
 };
@@ -10,12 +12,12 @@ pub const WITHHELD: [&str; 4] = [
     GITHUB_TOKEN_VAR,
 ];
 
-pub fn run(ctx: &mut Context) -> Result<(), String> {
+pub fn run(ctx: &mut Context) -> Result<()> {
     let nix_config = match std::env::var("NIX_CONFIG") {
         Ok(value) => Some(value),
         Err(std::env::VarError::NotPresent) => None,
         Err(std::env::VarError::NotUnicode(_)) => {
-            return Err("NIX_CONFIG is not valid UTF-8".to_owned());
+            bail!("NIX_CONFIG is not valid UTF-8");
         }
     };
     run_with(ctx, nix_config)
@@ -33,12 +35,12 @@ fn valid_github_token(token: &str) -> bool {
 pub(crate) fn nix_config(
     existing: Option<String>,
     token: Option<&Secret>,
-) -> Result<Option<Secret>, String> {
+) -> Result<Option<Secret>> {
     let Some(token) = token else {
         return Ok(None);
     };
     if !valid_github_token(token.expose()) {
-        return Err(INVALID_TOKEN.to_owned());
+        bail!(INVALID_TOKEN);
     }
     let mut config = existing.unwrap_or_default();
     if !config.is_empty() {
@@ -50,13 +52,13 @@ pub(crate) fn nix_config(
     Ok(Some(Secret::new(config)))
 }
 
-fn run_with(ctx: &Context, existing_nix_config: Option<String>) -> Result<(), String> {
+fn run_with(ctx: &Context, existing_nix_config: Option<String>) -> Result<()> {
     if ctx.skip_updates {
         return Ok(());
     }
 
     if ctx.dotfiles_dir.as_os_str().is_empty() {
-        return Err("DOTFILES_DIR is not set".to_owned());
+        bail!("DOTFILES_DIR is not set");
     }
 
     let runner = if ctx.ci {

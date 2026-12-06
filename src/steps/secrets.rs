@@ -1,15 +1,17 @@
 use std::path::{Path, PathBuf};
 
+use anyhow::{Context as _, Result, bail};
+
 use crate::context::{Context, Secret};
 
 const SCALR_TOKEN_SECRET: &str = "auth/scalr-token";
 const NIX_CACHE_KEY_SECRET: &str = "auth/nix-cache-local-private-key";
 const GITHUB_TOKEN_SECRET: &str = "env/gh-token";
 
-pub fn run(ctx: &mut Context) -> Result<(), String> {
+pub fn run(ctx: &mut Context) -> Result<()> {
     if ctx.ci {
         if ctx.secrets.scalr_token.is_none() {
-            return Err("TF_TOKEN_k0ch4nx_scalr_io is required in CI.".into());
+            bail!("TF_TOKEN_k0ch4nx_scalr_io is required in CI.");
         }
         return Ok(());
     }
@@ -22,7 +24,7 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
         return Ok(());
     }
 
-    let locate = |present: bool, name: &str| -> Result<Option<PathBuf>, String> {
+    let locate = |present: bool, name: &str| -> Result<Option<PathBuf>> {
         if present {
             Ok(None)
         } else {
@@ -37,7 +39,7 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
     let gh_file = locate(secrets.github_token.is_some(), GITHUB_TOKEN_SECRET)?;
     let decryptor = Decryptor::new(ctx)?;
 
-    let resolve = |existing: &Option<Secret>, file: Option<PathBuf>| -> Result<Secret, String> {
+    let resolve = |existing: &Option<Secret>, file: Option<PathBuf>| -> Result<Secret> {
         match (existing, file) {
             (Some(value), _) => Ok(value.clone()),
             (None, Some(file)) => decryptor.decrypt(ctx, &file),
@@ -58,7 +60,7 @@ pub fn run(ctx: &mut Context) -> Result<(), String> {
     Ok(())
 }
 
-pub fn scalr_token(ctx: &Context) -> Result<Secret, String> {
+pub fn scalr_token(ctx: &Context) -> Result<Secret> {
     if let Some(token) = &ctx.secrets.scalr_token {
         return Ok(token.clone());
     }
@@ -66,25 +68,25 @@ pub fn scalr_token(ctx: &Context) -> Result<Secret, String> {
     Decryptor::new(ctx)?.decrypt(ctx, &file)
 }
 
-fn check_single_line(value: &Secret, what: &str) -> Result<(), String> {
+fn check_single_line(value: &Secret, what: &str) -> Result<()> {
     let value = value.expose();
     if value.is_empty() || value.contains(['\n', '\r']) {
-        Err(format!("{what} has an invalid value."))
+        bail!("{what} has an invalid value.")
     } else {
         Ok(())
     }
 }
 
-fn find_secret(dotfiles_dir: &Path, name: &str) -> Result<PathBuf, String> {
+fn find_secret(dotfiles_dir: &Path, name: &str) -> Result<PathBuf> {
     let file = dotfiles_dir.join("secrets").join(format!("{name}.age"));
     readable(&file, "the canonical secret")
 }
 
-fn readable(file: &Path, what: &str) -> Result<PathBuf, String> {
+fn readable(file: &Path, what: &str) -> Result<PathBuf> {
     if std::fs::File::open(file).is_ok() && file.is_file() {
         Ok(file.to_owned())
     } else {
-        Err(format!("Expected {what} at {}.", file.display()))
+        bail!("Expected {what} at {}.", file.display())
     }
 }
 
@@ -95,7 +97,7 @@ struct Decryptor {
 }
 
 impl Decryptor {
-    fn new(ctx: &Context) -> Result<Self, String> {
+    fn new(ctx: &Context) -> Result<Self> {
         let identity = readable(
             &ctx.dotfiles_dir.join("secrets/yubikey-identity.txt"),
             "the tracked YubiKey age identity",
@@ -109,7 +111,7 @@ impl Decryptor {
         )?;
         let plugin_dir = plugin
             .parent()
-            .ok_or("age-plugin-yubikey has no parent directory")?
+            .context("age-plugin-yubikey has no parent directory")?
             .to_owned();
         Ok(Self {
             identity,
@@ -118,7 +120,7 @@ impl Decryptor {
         })
     }
 
-    fn decrypt(&self, ctx: &Context, file: &Path) -> Result<Secret, String> {
+    fn decrypt(&self, ctx: &Context, file: &Path) -> Result<Secret> {
         let mut runner = ctx.runner.clone();
         runner.prepend_path(std::slice::from_ref(&self.plugin_dir))?;
         let mut value = runner
@@ -128,19 +130,14 @@ impl Decryptor {
             .arg(&self.identity)
             .arg(file)
             .output()
-            .map_err(|error| format!("Failed to decrypt {}: {error}", file.display()))?;
+            .with_context(|| format!("Failed to decrypt {}", file.display()))?;
         let trimmed = value.trim_end_matches('\n').len();
         value.truncate(trimmed);
         Ok(Secret::new(value))
     }
 }
 
-fn find_tool(
-    ctx: &Context,
-    names: &[&str],
-    installable: &str,
-    program: &str,
-) -> Result<PathBuf, String> {
+fn find_tool(ctx: &Context, names: &[&str], installable: &str, program: &str) -> Result<PathBuf> {
     if let Some(found) = names.iter().find_map(|name| ctx.runner.find(name)) {
         return Ok(found);
     }
@@ -151,7 +148,7 @@ fn find_tool(
     let out = crate::context::StorePath::parse(out.trim_end_matches('\n'))?;
     let tool = out.path().join("bin").join(program);
     if !is_executable(&tool) {
-        return Err(format!("{} is not executable", tool.display()));
+        bail!("{} is not executable", tool.display());
     }
     Ok(tool)
 }

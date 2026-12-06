@@ -1,6 +1,8 @@
 use std::io::Write;
 use std::path::Path;
 
+use anyhow::{Context as _, Result, bail};
+
 use crate::context::{Context, StorePath};
 use crate::flake;
 
@@ -15,7 +17,7 @@ const FALLBACK_SUBSTITUTERS_EXPR: &str = r#"
                     )
                 "#;
 
-pub fn run(context: &mut Context) -> Result<(), String> {
+pub fn run(context: &mut Context) -> Result<()> {
     let host = context.require_host()?.to_owned();
     let flake = flake::reference(&context.dotfiles_dir)?;
 
@@ -36,7 +38,7 @@ pub fn run(context: &mut Context) -> Result<(), String> {
             .output()?;
         let substituters = substituters.trim_end_matches('\n').to_owned();
         if substituters.is_empty() {
-            return Err("no fallback substituters are configured".to_owned());
+            bail!("no fallback substituters are configured");
         }
         Some(substituters)
     } else {
@@ -80,24 +82,20 @@ pub fn run(context: &mut Context) -> Result<(), String> {
     Ok(())
 }
 
-fn write_closure(
-    context: &Context,
-    closure_file: &Path,
-    results: &[StorePath],
-) -> Result<(), String> {
+fn write_closure(context: &Context, closure_file: &Path, results: &[StorePath]) -> Result<()> {
     let directory = closure_file
         .parent()
         .filter(|directory| !directory.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     if !directory.is_dir() {
-        return Err(format!(
+        bail!(
             "the closure directory {} does not exist",
             directory.display()
-        ));
+        );
     }
     let base = closure_file
         .file_name()
-        .ok_or_else(|| format!("invalid closure file {}", closure_file.display()))?
+        .with_context(|| format!("invalid closure file {}", closure_file.display()))?
         .to_string_lossy();
 
     let listed = context
@@ -110,7 +108,7 @@ fn write_closure(
     lines.sort_unstable();
     lines.dedup();
     if lines.iter().all(|line| line.is_empty()) {
-        return Err("the configuration closure is empty".to_owned());
+        bail!("the configuration closure is empty");
     }
     let mut content = lines.join("\n");
     content.push('\n');
@@ -119,9 +117,9 @@ fn write_closure(
         .prefix(&format!(".{base}."))
         .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666))
         .tempfile_in(directory)
-        .map_err(|error| {
+        .with_context(|| {
             format!(
-                "the closure directory {} is not writable: {error}",
+                "the closure directory {} is not writable",
                 directory.display()
             )
         })?;
@@ -134,5 +132,5 @@ fn write_closure(
                 .map(drop)
                 .map_err(|e| e.error)
         })
-        .map_err(|error| format!("cannot write {}: {error}", closure_file.display()))
+        .with_context(|| format!("cannot write {}", closure_file.display()))
 }

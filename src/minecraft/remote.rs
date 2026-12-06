@@ -1,6 +1,7 @@
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 
+use anyhow::{Result, anyhow, bail};
 use serde_json::Value;
 
 use crate::context::{
@@ -9,13 +10,9 @@ use crate::context::{
 use crate::exec::{Cmd, NIX_FEATURES, Runner};
 
 pub trait Remote {
-    fn latest_loader_version(
-        &self,
-        loader: &str,
-        minecraft_version: &str,
-    ) -> Result<String, String>;
-    fn installer_version(&self, loader: &str, loader_version: &str) -> Result<String, String>;
-    fn installer_hash(&self, url: &str) -> Result<String, String>;
+    fn latest_loader_version(&self, loader: &str, minecraft_version: &str) -> Result<String>;
+    fn installer_version(&self, loader: &str, loader_version: &str) -> Result<String>;
+    fn installer_hash(&self, url: &str) -> Result<String>;
 }
 
 const NIXPKGS_REV_EXPR: &str = "
@@ -154,7 +151,7 @@ impl Tools {
         }
     }
 
-    pub fn resolve_nixpkgs_rev(&mut self, repository: &Path, ci: bool) -> Result<(), String> {
+    pub fn resolve_nixpkgs_rev(&mut self, repository: &Path, ci: bool) -> Result<()> {
         let rev = match self
             .command("nix")
             .args(["eval", "--impure", "--raw", "--expr", NIXPKGS_REV_EXPR])
@@ -168,7 +165,7 @@ impl Tools {
 
         if rev.is_empty() {
             if ci {
-                return Err("Could not resolve the nixpkgs revision from flake.lock".to_owned());
+                bail!("Could not resolve the nixpkgs revision from flake.lock");
             }
             eprintln!(
                 "warning: could not resolve the nixpkgs revision from flake.lock; using the nixpkgs registry"
@@ -210,7 +207,7 @@ impl Tools {
             .unwrap_or_default()
     }
 
-    fn latest_installer(&self, loader: &str, url: &str) -> Result<String, String> {
+    fn latest_installer(&self, loader: &str, url: &str) -> Result<String> {
         let version = self.fetch(
             url,
             if loader == "fabric" {
@@ -222,13 +219,11 @@ impl Tools {
         if usable(&version) {
             Ok(version)
         } else {
-            Err(format!(
-                "Could not determine the latest {loader} installer version"
-            ))
+            bail!("Could not determine the latest {loader} installer version")
         }
     }
 
-    fn latest_neoforge_installer(&self, minecraft_version: &str) -> Result<String, String> {
+    fn latest_neoforge_installer(&self, minecraft_version: &str) -> Result<String> {
         let prefix = neoforge_prefix(minecraft_version)?;
         let version = self.fetch(
             "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge",
@@ -237,11 +232,11 @@ impl Tools {
         if usable(&version) {
             Ok(version)
         } else {
-            Err("Could not determine the latest neoforge installer version".to_owned())
+            bail!("Could not determine the latest neoforge installer version")
         }
     }
 
-    fn latest_forge_installer(&self, minecraft_version: &str) -> Result<String, String> {
+    fn latest_forge_installer(&self, minecraft_version: &str) -> Result<String> {
         let key = format!("{minecraft_version}-latest");
         let version = self.fetch(
             "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json",
@@ -250,17 +245,17 @@ impl Tools {
         if usable(&version) {
             Ok(version)
         } else {
-            Err("Could not determine the latest forge installer version".to_owned())
+            bail!("Could not determine the latest forge installer version")
         }
     }
 
-    pub fn packwiz(&self, pack: &Path, args: &[&std::ffi::OsStr]) -> Result<(), String> {
+    pub fn packwiz(&self, pack: &Path, args: &[&std::ffi::OsStr]) -> Result<()> {
         let joined = args
             .iter()
             .map(|arg| arg.to_string_lossy())
             .collect::<Vec<_>>()
             .join(" ");
-        let failed = |code: i32| format!("packwiz {joined} failed with exit status {code}");
+        let failed = |code: i32| anyhow!("packwiz {joined} failed with exit status {code}");
 
         let output = match self
             .nixpkgs_run("packwiz")
@@ -270,7 +265,7 @@ impl Tools {
         {
             Ok(output) => output,
             Err(error) => {
-                eprintln!("{error}");
+                eprintln!("{error:#}");
                 return Err(failed(127));
             }
         };
@@ -300,14 +295,10 @@ fn text_raw(command: Cmd<'_>) -> String {
 }
 
 impl Remote for Tools {
-    fn latest_loader_version(
-        &self,
-        loader: &str,
-        minecraft_version: &str,
-    ) -> Result<String, String> {
-        let nested = |result: Result<String, String>| {
+    fn latest_loader_version(&self, loader: &str, minecraft_version: &str) -> Result<String> {
+        let nested = |result: Result<String>| {
             result.unwrap_or_else(|message| {
-                eprintln!("{message}");
+                eprintln!("{message:#}");
                 String::new()
             })
         };
@@ -322,18 +313,16 @@ impl Remote for Tools {
             ),
             "neoforge" => nested(self.latest_neoforge_installer(minecraft_version)),
             "forge" => nested(self.latest_forge_installer(minecraft_version)),
-            _ => return Err(format!("Unsupported loader: {loader}")),
+            _ => bail!("Unsupported loader: {loader}"),
         };
         if usable(&version) {
             Ok(version)
         } else {
-            Err(format!(
-                "Could not determine the latest {loader} loader version for {minecraft_version}"
-            ))
+            bail!("Could not determine the latest {loader} loader version for {minecraft_version}")
         }
     }
 
-    fn installer_version(&self, loader: &str, loader_version: &str) -> Result<String, String> {
+    fn installer_version(&self, loader: &str, loader_version: &str) -> Result<String> {
         match loader {
             "fabric" => {
                 self.latest_installer(loader, "https://meta.fabricmc.net/v2/versions/installer")
@@ -342,11 +331,11 @@ impl Remote for Tools {
                 self.latest_installer(loader, "https://meta.quiltmc.org/v3/versions/installer")
             }
             "neoforge" | "forge" => Ok(loader_version.to_owned()),
-            _ => Err(format!("Unsupported loader: {loader}")),
+            _ => bail!("Unsupported loader: {loader}"),
         }
     }
 
-    fn installer_hash(&self, url: &str) -> Result<String, String> {
+    fn installer_hash(&self, url: &str) -> Result<String> {
         let json = text_raw(self.command("nix").args([
             "store",
             "prefetch-file",
@@ -366,12 +355,12 @@ impl Remote for Tools {
         if usable(&hash) {
             Ok(hash)
         } else {
-            Err(format!("Could not fetch the installer hash for {url}"))
+            bail!("Could not fetch the installer hash for {url}")
         }
     }
 }
 
-pub fn neoforge_prefix(minecraft_version: &str) -> Result<String, String> {
+pub fn neoforge_prefix(minecraft_version: &str) -> Result<String> {
     let numbers: Vec<&str> = minecraft_version.split('.').collect();
     let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
     if numbers.iter().all(|part| digits(part)) {
@@ -382,7 +371,5 @@ pub fn neoforge_prefix(minecraft_version: &str) -> Result<String, String> {
             _ => {}
         }
     }
-    Err(format!(
-        "Unsupported Minecraft version for neoforge: {minecraft_version}"
-    ))
+    bail!("Unsupported Minecraft version for neoforge: {minecraft_version}")
 }

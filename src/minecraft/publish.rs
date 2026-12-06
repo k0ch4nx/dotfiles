@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use anyhow::{Context as _, Result, anyhow, bail};
+
 use super::tree::{self, Snapshot};
 
 pub struct Paths<'a> {
@@ -18,35 +20,33 @@ struct State {
     original: Option<Snapshot>,
 }
 
-pub fn publish(paths: &Paths<'_>, baseline: &Snapshot) -> Result<(), String> {
+pub fn publish(paths: &Paths<'_>, baseline: &Snapshot) -> Result<()> {
     let mut state = State::default();
     match publish_steps(paths, baseline, &mut state) {
         Ok(()) => Ok(()),
         Err(message) => {
-            eprintln!("{message}");
-            Err(failed(paths, &state))
+            eprintln!("{message:#}");
+            Err(anyhow!(failed(paths, &state)))
         }
     }
 }
 
-fn publish_steps(paths: &Paths<'_>, baseline: &Snapshot, state: &mut State) -> Result<(), String> {
+fn publish_steps(paths: &Paths<'_>, baseline: &Snapshot, state: &mut State) -> Result<()> {
     let staged = paths.staging.join("minecraft");
     for (source, name) in [
         (paths.loaders, "loaders.nix"),
         (paths.installers, "installers.nix"),
     ] {
-        let content = std::fs::read(source)
-            .map_err(|error| format!("cannot read {}: {error}", source.display()))?;
+        let content =
+            std::fs::read(source).with_context(|| format!("cannot read {}", source.display()))?;
         let destination = staged.join(name);
         std::fs::write(&destination, content)
-            .map_err(|error| format!("cannot write {}: {error}", destination.display()))?;
+            .with_context(|| format!("cannot write {}", destination.display()))?;
     }
 
     let current = tree::snapshot(paths.minecraft)?;
     if &current != baseline {
-        return Err(
-            "error: the committed minecraft data changed while the update was staged".to_owned(),
-        );
+        bail!("error: the committed minecraft data changed while the update was staged");
     }
     state.original = Some(current);
 
@@ -58,9 +58,7 @@ fn publish_steps(paths: &Paths<'_>, baseline: &Snapshot, state: &mut State) -> R
     tree::replace_if_changed(paths.installers, &paths.minecraft.join("installers.nix"))?;
 
     if tree::snapshot(paths.minecraft)? != tree::snapshot(&staged)? {
-        return Err(
-            "error: the published minecraft data does not match the staged data".to_owned(),
-        );
+        bail!("error: the published minecraft data does not match the staged data");
     }
     Ok(())
 }
@@ -81,7 +79,7 @@ fn preserve_backup(paths: &Paths<'_>) -> Option<PathBuf> {
     match tree::copy_tree(&paths.backup_root.join("minecraft"), &target) {
         Ok(()) => Some(target),
         Err(error) => {
-            eprintln!("{error}");
+            eprintln!("{error:#}");
             None
         }
     }
@@ -91,13 +89,13 @@ fn restore(paths: &Paths<'_>, original: &Snapshot, restored: &mut Option<PathBuf
     let directory = match tree::make_temp_dir(paths.temp) {
         Ok(directory) => directory,
         Err(error) => {
-            eprintln!("{error}");
+            eprintln!("{error:#}");
             return false;
         }
     };
     *restored = Some(directory.clone());
-    let fail = |error: String, message: &str| {
-        eprintln!("{error}");
+    let fail = |error: anyhow::Error, message: &str| {
+        eprintln!("{error:#}");
         eprintln!("error: {message}; keeping {}", directory.display());
         false
     };

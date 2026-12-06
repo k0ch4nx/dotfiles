@@ -3,6 +3,8 @@ use std::io::Write;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
+use anyhow::{Context as _, Result};
+
 pub const LOADERS: [&str; 4] = ["fabric", "quilt", "neoforge", "forge"];
 
 pub fn pack_directories(minecraft: &Path) -> Vec<PathBuf> {
@@ -22,13 +24,13 @@ pub fn pack_directories(minecraft: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-pub fn pack_version(pack: &Path, key: &str) -> Result<String, String> {
+pub fn pack_version(pack: &Path, key: &str) -> Result<String> {
     let path = pack.join("pack.toml");
     let content = std::fs::read_to_string(&path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        .with_context(|| format!("cannot read {}", path.display()))?;
     let document = content
         .parse::<toml_edit::DocumentMut>()
-        .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+        .with_context(|| format!("cannot parse {}", path.display()))?;
     Ok(document
         .get("versions")
         .and_then(|versions| versions.get(key))
@@ -37,13 +39,13 @@ pub fn pack_version(pack: &Path, key: &str) -> Result<String, String> {
         .unwrap_or_default())
 }
 
-pub fn set_pack_version(pack: &Path, key: &str, version: &str) -> Result<(), String> {
+pub fn set_pack_version(pack: &Path, key: &str, version: &str) -> Result<()> {
     let path = pack.join("pack.toml");
     let content = std::fs::read_to_string(&path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        .with_context(|| format!("cannot read {}", path.display()))?;
     let mut document = content
         .parse::<toml_edit::DocumentMut>()
-        .map_err(|error| format!("cannot parse {}: {error}", path.display()))?;
+        .with_context(|| format!("cannot parse {}", path.display()))?;
     let Some(item) = document
         .get_mut("versions")
         .and_then(|versions| versions.get_mut(key))
@@ -70,10 +72,10 @@ pub fn set_pack_version(pack: &Path, key: &str, version: &str) -> Result<(), Str
         temporary.persist(&path).map_err(|error| error.error)?;
         Ok(())
     };
-    write().map_err(|error| format!("cannot write {}: {error}", path.display()))
+    write().with_context(|| format!("cannot write {}", path.display()))
 }
 
-pub fn loader_pairs(minecraft: &Path) -> Result<Vec<String>, String> {
+pub fn loader_pairs(minecraft: &Path) -> Result<Vec<String>> {
     let mut text = String::new();
     for pack in pack_directories(minecraft) {
         for loader in LOADERS {
@@ -122,7 +124,7 @@ pub fn sync_pack_versions(
     loader: &str,
     minecraft_version: &str,
     version: &str,
-) -> Result<(), String> {
+) -> Result<()> {
     for pack in pack_directories(minecraft) {
         if pack_version(&pack, "minecraft")? != minecraft_version {
             continue;
@@ -136,7 +138,7 @@ pub fn sync_pack_versions(
     Ok(())
 }
 
-pub fn pack_files(pack: &Path) -> Result<Vec<OsString>, String> {
+pub fn pack_files(pack: &Path) -> Result<Vec<OsString>> {
     let mut files: Vec<PathBuf> = super::tree::walk(pack)?
         .into_iter()
         .filter(|(path, kind)| {

@@ -1,3 +1,5 @@
+use anyhow::{Context as _, Result, anyhow, bail};
+
 use crate::context::{Context, Secret};
 
 const SCALR_HOST: &str = "k0ch4nx.scalr.io";
@@ -42,16 +44,17 @@ impl R2Credentials {
     }
 }
 
-pub fn read_r2_outputs(ctx: &Context, mode: Mode) -> Result<R2Credentials, String> {
+pub fn read_r2_outputs(ctx: &Context, mode: Mode) -> Result<R2Credentials> {
     let token = match &ctx.secrets.scalr_token {
         Some(token) => token.clone(),
-        None => crate::steps::secrets::scalr_token(ctx)
-            .map_err(|error| format!("Failed to read the Scalr token: {error}"))?,
+        None => {
+            crate::steps::secrets::scalr_token(ctx).context("Failed to read the Scalr token")?
+        }
     };
     read_with_token(ctx, &token, mode)
 }
 
-fn read_with_token(ctx: &Context, token: &Secret, mode: Mode) -> Result<R2Credentials, String> {
+fn read_with_token(ctx: &Context, token: &Secret, mode: Mode) -> Result<R2Credentials> {
     let config = curl_config(token)?;
 
     let workspaces = get_json(
@@ -61,11 +64,11 @@ fn read_with_token(ctx: &Context, token: &Secret, mode: Mode) -> Result<R2Creden
             "https://{SCALR_HOST}/api/iacp/v3/workspaces?filter%5Benvironment%5D={ENVIRONMENT_ID}&filter%5Bname%5D={WORKSPACE_NAME}&page%5Bsize%5D=100"
         ),
     )?;
-    let workspace_id = find_workspace(&workspaces).map_err(|error| {
-        format!("Scalr workspace lookup failed for environment {ENVIRONMENT_ID}: {error}")
+    let workspace_id = find_workspace(&workspaces).with_context(|| {
+        format!("Scalr workspace lookup failed for environment {ENVIRONMENT_ID}")
     })?;
     if !is_workspace_id(&workspace_id) {
-        return Err("Scalr returned an invalid workspace ID.".into());
+        bail!("Scalr returned an invalid workspace ID.");
     }
 
     let outputs = get_json(
@@ -78,10 +81,10 @@ fn read_with_token(ctx: &Context, token: &Secret, mode: Mode) -> Result<R2Creden
     credentials_from_outputs(&outputs, mode)
 }
 
-fn curl_config(token: &Secret) -> Result<Secret, String> {
+fn curl_config(token: &Secret) -> Result<Secret> {
     let token = token.expose();
     if token.is_empty() || token.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err("The Scalr token has an invalid value.".into());
+        bail!("The Scalr token has an invalid value.");
     }
     let escaped = token.replace('\\', "\\\\").replace('"', "\\\"");
     Ok(Secret::new(format!(
@@ -89,7 +92,7 @@ fn curl_config(token: &Secret) -> Result<Secret, String> {
     )))
 }
 
-fn get_json(ctx: &Context, config: &Secret, url: &str) -> Result<json::Value, String> {
+fn get_json(ctx: &Context, config: &Secret, url: &str) -> Result<json::Value> {
     let (ok, stdout) = ctx
         .command("curl")
         .args([
@@ -118,35 +121,35 @@ fn get_json(ctx: &Context, config: &Secret, url: &str) -> Result<json::Value, St
         .stdin_secret(config)
         .read()?;
     if !ok {
-        return Err(format!("Scalr API request failed: {url}"));
+        bail!("Scalr API request failed: {url}");
     }
     let (body, status) = stdout
         .rsplit_once('\n')
-        .ok_or_else(|| format!("Scalr API request failed: {url}"))?;
+        .with_context(|| format!("Scalr API request failed: {url}"))?;
     if status != "200" {
-        return Err(format!("Scalr API returned HTTP {status}: {url}"));
+        bail!("Scalr API returned HTTP {status}: {url}");
     }
-    json::parse(body).map_err(|error| format!("Scalr API returned invalid JSON ({error}): {url}"))
+    json::parse(body).map_err(|error| anyhow!("Scalr API returned invalid JSON ({error}): {url}"))
 }
 
-fn single_page<'a>(response: &'a json::Value, what: &str) -> Result<&'a [json::Value], String> {
+fn single_page<'a>(response: &'a json::Value, what: &str) -> Result<&'a [json::Value]> {
     let response = response
         .as_object()
-        .ok_or_else(|| format!("Expected a Scalr {what} list"))?;
+        .with_context(|| format!("Expected a Scalr {what} list"))?;
     if let Some(links) = json::get(response, "links")
         && let Some(links) = links.as_object()
         && let Some(next) = json::get(links, "next")
         && !next.is_null()
     {
-        return Err(format!("Expected a single page of Scalr {what}"));
+        bail!("Expected a single page of Scalr {what}");
     }
     json::get(response, "data")
         .and_then(json::Value::as_array)
         .map(Vec::as_slice)
-        .ok_or_else(|| format!("Expected a Scalr {what} list"))
+        .with_context(|| format!("Expected a Scalr {what} list"))
 }
 
-fn find_workspace(response: &json::Value) -> Result<String, String> {
+fn find_workspace(response: &json::Value) -> Result<String> {
     let data = single_page(response, "workspaces")?;
     let is_match = |workspace: &&json::Value| -> bool {
         let Some(workspace) = workspace.as_object() else {
@@ -165,14 +168,14 @@ fn find_workspace(response: &json::Value) -> Result<String, String> {
     };
     let matches: Vec<&json::Value> = data.iter().filter(is_match).collect();
     let [workspace] = matches.as_slice() else {
-        return Err("Expected exactly one matching Scalr workspace".into());
+        bail!("Expected exactly one matching Scalr workspace");
     };
     workspace
         .as_object()
         .and_then(|workspace| json::get(workspace, "id"))
         .and_then(json::Value::as_str)
         .map(str::to_owned)
-        .ok_or_else(|| "Scalr returned an invalid workspace ID.".into())
+        .context("Scalr returned an invalid workspace ID.")
 }
 
 fn is_workspace_id(id: &str) -> bool {
@@ -184,8 +187,8 @@ fn is_workspace_id(id: &str) -> bool {
     })
 }
 
-fn read_output(data: &[json::Value], name: &str) -> Result<String, String> {
-    let invalid = || format!("Scalr workspace output {name} is unavailable or invalid.");
+fn read_output(data: &[json::Value], name: &str) -> Result<String> {
+    let invalid = || anyhow!("Scalr workspace output {name} is unavailable or invalid.");
     let matches: Vec<&json::Value> = data
         .iter()
         .filter(|output| {
@@ -210,7 +213,7 @@ fn read_output(data: &[json::Value], name: &str) -> Result<String, String> {
     Ok(value.to_owned())
 }
 
-fn credentials_from_outputs(response: &json::Value, mode: Mode) -> Result<R2Credentials, String> {
+fn credentials_from_outputs(response: &json::Value, mode: Mode) -> Result<R2Credentials> {
     let data = single_page(response, "workspace outputs")?;
     let bucket = read_output(data, "bucket_name")?;
     let endpoint = read_output(data, "s3_endpoint")?;
@@ -218,22 +221,22 @@ fn credentials_from_outputs(response: &json::Value, mode: Mode) -> Result<R2Cred
     let secret_access_key = read_output(data, &format!("r2_{}_secret_access_key", mode.name()))?;
 
     if !is_bucket_name(&bucket) {
-        return Err("Scalr output bucket_name is not a valid R2 bucket name.".into());
+        bail!("Scalr output bucket_name is not a valid R2 bucket name.");
     }
     if endpoint != EXPECTED_S3_ENDPOINT {
-        return Err("Scalr output s3_endpoint is not the expected Cloudflare R2 endpoint.".into());
+        bail!("Scalr output s3_endpoint is not the expected Cloudflare R2 endpoint.");
     }
     if !is_hex(&access_key_id, 32) {
-        return Err(format!(
+        bail!(
             "Scalr returned an invalid R2 {} access key ID.",
             mode.name()
-        ));
+        );
     }
     if !is_hex(&secret_access_key, 64) {
-        return Err(format!(
+        bail!(
             "Scalr returned an invalid R2 {} secret access key.",
             mode.name()
-        ));
+        );
     }
 
     Ok(R2Credentials {
@@ -269,9 +272,9 @@ pub mod json {
         object.get(key)
     }
 
-    pub fn parse(text: &str) -> Result<Value, String> {
-        serde_json::from_str::<NoDuplicateKeys>(text).map_err(|error| error.to_string())?;
-        serde_json::from_str(text).map_err(|error| error.to_string())
+    pub fn parse(text: &str) -> anyhow::Result<Value> {
+        serde_json::from_str::<NoDuplicateKeys>(text)?;
+        Ok(serde_json::from_str(text)?)
     }
 
     struct NoDuplicateKeys;
