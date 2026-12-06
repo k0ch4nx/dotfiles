@@ -15,13 +15,12 @@ pub trait Remote {
     fn installer_hash(&self, url: &str) -> Result<String>;
 }
 
-const NIXPKGS_REV_EXPR: &str = "
-            let
-                lock = builtins.fromJSON (builtins.readFile ./flake.lock);
-                root = lock.nodes.${lock.root};
-            in
-            lock.nodes.${root.inputs.nixpkgs}.locked.rev
-        ";
+fn locked_nixpkgs_rev(lock: &Value) -> Option<&str> {
+    let nodes = lock.get("nodes")?;
+    let root = nodes.get(lock.get("root")?.as_str()?)?;
+    let name = root.get("inputs")?.get("nixpkgs")?.as_str()?;
+    nodes.get(name)?.get("locked")?.get("rev")?.as_str()
+}
 
 fn usable(value: &str) -> bool {
     !value.is_empty() && value != "null"
@@ -152,16 +151,11 @@ impl Tools {
     }
 
     pub fn resolve_nixpkgs_rev(&mut self, repository: &Path, ci: bool) -> Result<()> {
-        let rev = match self
-            .command("nix")
-            .args(["eval", "--impure", "--raw", "--expr", NIXPKGS_REV_EXPR])
-            .current_dir(repository)
-            .stderr_null()
-            .read()
-        {
-            Ok((true, stdout)) => stdout.trim_end_matches('\n').to_owned(),
-            _ => String::new(),
-        };
+        let rev = std::fs::read_to_string(repository.join("flake.lock"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .and_then(|lock| locked_nixpkgs_rev(&lock).map(str::to_owned))
+            .unwrap_or_default();
 
         if rev.is_empty() {
             if ci {
