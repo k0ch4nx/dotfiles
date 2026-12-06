@@ -361,10 +361,10 @@
     "google-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1796433761,
-        "narHash": "sha256-MuaAlKW72ZWsd/kGUKjPsZ8pwfRazoKFEm9OxmH2gaY=",
+        "lastModified": 1796561783,
+        "narHash": "sha256-YTwP1FKJLKAiSmzy67e/SU+YjzVsp7UbVj409VU2Giw=",
         "ref": "refs/heads/main",
-        "rev": "751b947a5749b27eb3d2b8bcd1aa4bdb6fa0f426",
+        "rev": "7507b18716900c8487958108079091f1fd7d86c2",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google/skills.git"
@@ -488,10 +488,10 @@
     "mattpocock-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1796472294,
-        "narHash": "sha256-tYJ765Nncko2rgfh5UR1+mOMZTC1VCZCXsMXNBxJTk4=",
+        "lastModified": 1796563800,
+        "narHash": "sha256-nfoE6Ln3GUQe/+L4xl2GcPo+1ARXD05MtlVMKDvfRm8=",
         "ref": "refs/heads/main",
-        "rev": "f72828b1963140a33111a18bb3c4c64ebac305bc",
+        "rev": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/mattpocock/skills.git"
@@ -627,10 +627,10 @@
     "openclaw": {
       "flake": false,
       "locked": {
-        "lastModified": 1796539798,
-        "narHash": "sha256-6c+w8yEN3gGzuitPXGzBweaW4kZGFxQCirl1cAim8aI=",
+        "lastModified": 1796573578,
+        "narHash": "sha256-4UcOCTNvULbFeuOUgbr+59Q/j9zcRtJODWwUeEOpkec=",
         "ref": "refs/heads/main",
-        "rev": "fc658b68aa7eb29a73cf587a423fcbc8e0ce4fe3",
+        "rev": "442b2db488921f0a9fc4130ab9c07ddf9633fede",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/openclaw/openclaw.git"
