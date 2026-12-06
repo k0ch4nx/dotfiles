@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, Result, bail};
 
 use crate::context::Context;
+use crate::exec::is_executable;
 use crate::scalr::{self, Mode, R2Credentials};
 
 pub fn run(ctx: &mut Context) -> Result<()> {
@@ -148,13 +149,6 @@ fn shared_credentials(credentials: &R2Credentials) -> String {
         credentials.access_key_id.expose(),
         credentials.secret_access_key.expose()
     )
-}
-
-fn is_executable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    path.metadata()
-        .map(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
 }
 
 struct PrivateDir(tempfile::TempDir);

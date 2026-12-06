@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, Result, bail};
 
 use crate::context::{Context, Secret};
+use crate::exec::is_executable;
 
 const SCALR_TOKEN_SECRET: &str = "auth/scalr-token";
 const NIX_CACHE_KEY_SECRET: &str = "auth/nix-cache-local-private-key";
@@ -151,11 +152,4 @@ fn find_tool(ctx: &Context, names: &[&str], installable: &str, program: &str) ->
         bail!("{} is not executable", tool.display());
     }
     Ok(tool)
-}
-
-fn is_executable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    path.metadata()
-        .map(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
 }

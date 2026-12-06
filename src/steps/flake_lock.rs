@@ -1,16 +1,7 @@
 use anyhow::{Result, bail};
 
-use crate::context::{
-    Context, GITHUB_TOKEN_VAR, NIX_CACHE_PRIVATE_KEY_VAR, SCALR_TOKEN_VAR, Secret,
-};
+use crate::context::{Context, GITHUB_TOKEN_VAR, Secret, WITHHELD, valid_github_token};
 use crate::exec::{NIX_FEATURES, Runner};
-
-pub const WITHHELD: [&str; 4] = [
-    SCALR_TOKEN_VAR,
-    NIX_CACHE_PRIVATE_KEY_VAR,
-    "NIX_CACHE_PRIVATE_KEY_FILE",
-    GITHUB_TOKEN_VAR,
-];
 
 pub fn run(ctx: &mut Context) -> Result<()> {
     let nix_config = match std::env::var("NIX_CONFIG") {
@@ -24,13 +15,6 @@ pub fn run(ctx: &mut Context) -> Result<()> {
 }
 
 const INVALID_TOKEN: &str = "The GitHub token has an invalid format.";
-
-fn valid_github_token(token: &str) -> bool {
-    (1..=255).contains(&token.len())
-        && token
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-}
 
 pub(crate) fn nix_config(
     existing: Option<String>,

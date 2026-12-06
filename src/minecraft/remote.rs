@@ -4,9 +4,7 @@ use std::path::Path;
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value;
 
-use crate::context::{
-    GITHUB_TOKEN_VAR, NIX_CACHE_PRIVATE_KEY_VAR, SCALR_TOKEN_VAR, Secret, Secrets,
-};
+use crate::context::{GITHUB_TOKEN_VAR, Secret, Secrets, WITHHELD, valid_github_token};
 use crate::exec::{Cmd, NIX_FEATURES, Runner};
 
 pub trait Remote {
@@ -95,20 +93,6 @@ pub struct Tools {
     runner: Runner,
     nixpkgs_rev: String,
     nix_config: Option<Secret>,
-}
-
-pub const WITHHELD: [&str; 4] = [
-    SCALR_TOKEN_VAR,
-    NIX_CACHE_PRIVATE_KEY_VAR,
-    "NIX_CACHE_PRIVATE_KEY_FILE",
-    GITHUB_TOKEN_VAR,
-];
-
-fn valid_github_token(token: &str) -> bool {
-    (1..=255).contains(&token.len())
-        && token
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 fn nix_config(caller: Option<String>, token: Option<&Secret>) -> Option<Secret> {

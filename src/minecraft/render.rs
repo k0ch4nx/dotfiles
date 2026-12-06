@@ -38,32 +38,36 @@ pub fn loaders(minecraft: &Path, remote: &dyn Remote) -> Result<String> {
     Ok(out)
 }
 
-pub fn installer_name(loader: &str, minecraft_version: &str, version: &str) -> Result<String> {
-    Ok(match loader {
-        "fabric" => format!("fabric-installer-{version}.jar"),
-        "quilt" => format!("quilt-installer-{version}.jar"),
-        "neoforge" => format!("neoforge-{version}-installer.jar"),
-        "forge" => format!("forge-{minecraft_version}-{version}-installer.jar"),
+fn installer_artifact(
+    loader: &str,
+    minecraft_version: &str,
+    version: &str,
+) -> Result<(String, String)> {
+    let (name, base) = match loader {
+        "fabric" => (
+            format!("fabric-installer-{version}.jar"),
+            format!("https://maven.fabricmc.net/net/fabricmc/fabric-installer/{version}"),
+        ),
+        "quilt" => (
+            format!("quilt-installer-{version}.jar"),
+            format!(
+                "https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer/{version}"
+            ),
+        ),
+        "neoforge" => (
+            format!("neoforge-{version}-installer.jar"),
+            format!("https://maven.neoforged.net/releases/net/neoforged/neoforge/{version}"),
+        ),
+        "forge" => (
+            format!("forge-{minecraft_version}-{version}-installer.jar"),
+            format!(
+                "https://maven.minecraftforge.net/net/minecraftforge/forge/{minecraft_version}-{version}"
+            ),
+        ),
         _ => bail!("Unsupported loader: {loader}"),
-    })
-}
-
-pub fn installer_url(loader: &str, minecraft_version: &str, version: &str) -> Result<String> {
-    Ok(match loader {
-        "fabric" => format!(
-            "https://maven.fabricmc.net/net/fabricmc/fabric-installer/{version}/fabric-installer-{version}.jar"
-        ),
-        "quilt" => format!(
-            "https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer/{version}/quilt-installer-{version}.jar"
-        ),
-        "neoforge" => format!(
-            "https://maven.neoforged.net/releases/net/neoforged/neoforge/{version}/neoforge-{version}-installer.jar"
-        ),
-        "forge" => format!(
-            "https://maven.minecraftforge.net/net/minecraftforge/forge/{minecraft_version}-{version}/forge-{minecraft_version}-{version}-installer.jar"
-        ),
-        _ => bail!("Unsupported loader: {loader}"),
-    })
+    };
+    let url = format!("{base}/{name}");
+    Ok((name, url))
 }
 
 fn installer_entry(
@@ -74,8 +78,7 @@ fn installer_entry(
     minecraft_version: &str,
     version: &str,
 ) -> Result<()> {
-    let name = installer_name(loader, minecraft_version, version)?;
-    let url = installer_url(loader, minecraft_version, version)?;
+    let (name, url) = installer_artifact(loader, minecraft_version, version)?;
     let hash = remote.installer_hash(&url)?;
     out.push_str(&format!("{indent}name = \"{name}\";\n"));
     out.push_str(&format!("{indent}url = \"{url}\";\n"));

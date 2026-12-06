@@ -37,6 +37,20 @@ pub const SCALR_TOKEN_VAR: &str = "TF_TOKEN_k0ch4nx_scalr_io";
 pub const NIX_CACHE_PRIVATE_KEY_VAR: &str = "NIX_CACHE_PRIVATE_KEY";
 pub const GITHUB_TOKEN_VAR: &str = "GH_TOKEN";
 
+pub const WITHHELD: [&str; 4] = [
+    SCALR_TOKEN_VAR,
+    NIX_CACHE_PRIVATE_KEY_VAR,
+    "NIX_CACHE_PRIVATE_KEY_FILE",
+    GITHUB_TOKEN_VAR,
+];
+
+pub fn valid_github_token(token: &str) -> bool {
+    (1..=255).contains(&token.len())
+        && token
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StorePath(PathBuf);
 

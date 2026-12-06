@@ -4,6 +4,7 @@ use std::time::Duration;
 use anyhow::{Result, anyhow, bail};
 
 use crate::context::{Context, StorePath};
+use crate::exec::is_executable;
 use crate::scalr::{self, Mode};
 
 struct Options {
@@ -222,11 +223,4 @@ fn is_safe_flake_target(target: &str) -> bool {
         false
     };
     attribute_ok && flake_ok
-}
-
-fn is_executable(path: &std::path::Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    path.metadata()
-        .map(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
 }
