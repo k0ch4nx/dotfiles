@@ -71,7 +71,6 @@ rustPlatform.buildRustPackage {
   '';
 
   meta = {
-    inherit (manifest.package) description;
     mainProgram = manifest.package.name;
   };
 }
