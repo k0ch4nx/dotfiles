@@ -5,24 +5,24 @@
         "helpers:pinGitHubActionDigests"
     ],
     "enabledManagers": [
-        "github-actions",
-        "cargo"
+        "cargo",
+        "github-actions"
     ],
     "prHourlyLimit": 1,
     "dependencyDashboard": false,
     "packageRules": [
         {
             "matchManagers": [
+                "cargo"
+            ],
+            "rangeStrategy": "bump"
+        },
+        {
+            "matchManagers": [
                 "github-actions"
             ],
             "automerge": true,
             "platformAutomerge": true
-        },
-        {
-            "matchManagers": [
-                "cargo"
-            ],
-            "rangeStrategy": "bump"
         }
     ]
 }
