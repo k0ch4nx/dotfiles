@@ -1,6 +1,8 @@
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 
+use serde_json::Value;
+
 use crate::context::{
     GITHUB_TOKEN_VAR, NIX_CACHE_PRIVATE_KEY_VAR, SCALR_TOKEN_VAR, Secret, Secrets,
 };
@@ -24,15 +26,73 @@ const NIXPKGS_REV_EXPR: &str = "
             lock.nodes.${root.inputs.nixpkgs}.locked.rev
         ";
 
-fn text(command: Cmd<'_>) -> String {
-    match command.read() {
-        Ok((_, stdout)) => stdout.trim_end_matches('\n').to_owned(),
-        Err(_) => String::new(),
+fn usable(value: &str) -> bool {
+    !value.is_empty() && value != "null"
+}
+
+fn flag(value: Option<&Value>) -> Option<bool> {
+    match value {
+        None | Some(Value::Null) => Some(false),
+        Some(Value::Bool(flag)) => Some(*flag),
+        Some(_) => None,
     }
 }
 
-fn usable(value: &str) -> bool {
-    !value.is_empty() && value != "null"
+fn stable_installer(root: &Value) -> Option<&str> {
+    let mut stable = None;
+    for entry in root.as_array()? {
+        if entry.is_object() && flag(entry.get("stable"))? && stable.is_none() {
+            stable = Some(entry);
+        }
+    }
+    stable?.get("version")?.as_str()
+}
+
+fn first_installer(root: &Value) -> Option<&str> {
+    root.as_array()?.first()?.get("version")?.as_str()
+}
+
+fn fabric_loader(root: &Value) -> Option<&str> {
+    let entries = root.as_array()?;
+    let mut stable = None;
+    for entry in entries {
+        let loader = entry.get("loader");
+        if !entry.is_object() || !loader.is_none_or(|l| l.is_object() || l.is_null()) {
+            return None;
+        }
+        if flag(loader.and_then(|l| l.get("stable")))? && stable.is_none() {
+            stable = Some(entry);
+        }
+    }
+    stable
+        .or(entries.first())?
+        .get("loader")?
+        .get("version")?
+        .as_str()
+}
+
+fn quilt_loader(root: &Value) -> Option<&str> {
+    root.as_array()?
+        .first()?
+        .get("loader")?
+        .get("version")?
+        .as_str()
+}
+
+fn neoforge_version<'a>(root: &'a Value, prefix: &str) -> Option<&'a str> {
+    let versions = root
+        .get("versions")?
+        .as_array()?
+        .iter()
+        .map(Value::as_str)
+        .collect::<Option<Vec<_>>>()?;
+    versions
+        .into_iter()
+        .rfind(|version| version.starts_with(prefix))
+}
+
+fn forge_version<'a>(root: &'a Value, key: &str) -> Option<&'a str> {
+    root.get("promos")?.get(key)?.as_str()
 }
 
 pub struct Tools {
@@ -136,7 +196,7 @@ impl Tools {
             .arg("--")
     }
 
-    fn fetch(&self, url: &str, jq: &[&str]) -> String {
+    fn fetch(&self, url: &str, pick: impl FnOnce(&Value) -> Option<&str>) -> String {
         let json = text_raw(self.command("curl").args([
             "--fail",
             "--silent",
@@ -144,16 +204,21 @@ impl Tools {
             "--location",
             url,
         ]));
-        text(self.nixpkgs_run("jq").args(jq).stdin_bytes(json))
+        serde_json::from_str(&json)
+            .ok()
+            .and_then(|root| pick(&root).map(|text| text.trim_end_matches('\n').to_owned()))
+            .unwrap_or_default()
     }
 
     fn latest_installer(&self, loader: &str, url: &str) -> Result<String, String> {
-        let filter = if loader == "fabric" {
-            "[.[] | select(.stable)][0].version"
-        } else {
-            ".[0].version"
-        };
-        let version = self.fetch(url, &["--raw-output", filter]);
+        let version = self.fetch(
+            url,
+            if loader == "fabric" {
+                stable_installer
+            } else {
+                first_installer
+            },
+        );
         if usable(&version) {
             Ok(version)
         } else {
@@ -167,13 +232,7 @@ impl Tools {
         let prefix = neoforge_prefix(minecraft_version)?;
         let version = self.fetch(
             "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge",
-            &[
-                "--arg",
-                "prefix",
-                &prefix,
-                "--raw-output",
-                "[.versions[] | select(startswith($prefix))] | last",
-            ],
+            |root| neoforge_version(root, &prefix),
         );
         if usable(&version) {
             Ok(version)
@@ -183,15 +242,10 @@ impl Tools {
     }
 
     fn latest_forge_installer(&self, minecraft_version: &str) -> Result<String, String> {
+        let key = format!("{minecraft_version}-latest");
         let version = self.fetch(
             "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json",
-            &[
-                "--arg",
-                "key",
-                &format!("{minecraft_version}-latest"),
-                "--raw-output",
-                ".promos[$key]",
-            ],
+            |root| forge_version(root, &key),
         );
         if usable(&version) {
             Ok(version)
@@ -260,14 +314,11 @@ impl Remote for Tools {
         let version = match loader {
             "fabric" => self.fetch(
                 &format!("https://meta.fabricmc.net/v2/versions/loader/{minecraft_version}"),
-                &[
-                    "--raw-output",
-                    "([.[] | select(.loader.stable)][0] // .[0]).loader.version",
-                ],
+                fabric_loader,
             ),
             "quilt" => self.fetch(
                 &format!("https://meta.quiltmc.org/v3/versions/loader/{minecraft_version}"),
-                &["--raw-output", ".[0].loader.version"],
+                quilt_loader,
             ),
             "neoforge" => nested(self.latest_neoforge_installer(minecraft_version)),
             "forge" => nested(self.latest_forge_installer(minecraft_version)),
@@ -304,11 +355,14 @@ impl Remote for Tools {
             "sha256",
             url,
         ]));
-        let hash = text(
-            self.nixpkgs_run("jq")
-                .args(["--raw-output", ".hash"])
-                .stdin_bytes(json),
-        );
+        let hash = serde_json::from_str::<Value>(&json)
+            .ok()
+            .and_then(|root| {
+                root.get("hash")?
+                    .as_str()
+                    .map(|text| text.trim_end_matches('\n').to_owned())
+            })
+            .unwrap_or_default();
         if usable(&hash) {
             Ok(hash)
         } else {
