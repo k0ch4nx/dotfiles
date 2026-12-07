@@ -51,6 +51,7 @@
 
 | 名称 | 発行元 | 権限・用途 | 利用場所 | 管理場所 |
 |---|---|---|---|---|
+| `context7-api-key.age` | ユーザー | Context7 APIの認証 | macOS・WSL双方のHome Manager管理環境変数 | `secrets/env/context7-api-key.age` |
 | `commandcode-api-key.age` | ユーザー | CommandCode APIの認証 | Home Manager管理の環境変数 | `secrets/env/commandcode-api-key.age` |
 | `deepinfra-api-key.age` | ユーザー | DeepInfra APIの認証 | Home Manager管理の環境変数 | `secrets/env/deepinfra-api-key.age` |
 | `gemini-api-key.age` | ユーザー | Gemini APIの認証 | Home Manager管理の環境変数 | `secrets/env/gemini-api-key.age` |
