@@ -24,6 +24,7 @@
     superseedr
     terminal-browser
     udev-gothic-nf
+    vmware-fusion
     wezterm
   ];
 }

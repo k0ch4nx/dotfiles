@@ -16,6 +16,7 @@ let
     ./omni.nix
     ./rift.nix
     ./terminal-browser.nix
+    ./vmware-fusion.nix
   ];
 
   onlyDarwin =
