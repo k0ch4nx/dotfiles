@@ -68,6 +68,9 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Build the bootstrap tool
+        run: nix build --out-link "${RUNNER_TEMP}/bootstrap" --file ./nix/bootstrap
+
       - name: Update minecraft
         id: update
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
@@ -78,7 +81,7 @@ jobs:
           command: |
             set -euo pipefail
 
-            ./scripts/steps/040-update-minecraft.sh
+            "${RUNNER_TEMP}/bootstrap/bin/bootstrap" step 040 --dotfiles-dir "${GITHUB_WORKSPACE}"
 
             unexpected_paths="$(
               git diff --name-only \

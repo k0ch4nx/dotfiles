@@ -1,0 +1,137 @@
+use std::path::Path;
+
+use anyhow::{Context as _, Result};
+
+use crate::platform::Platform;
+
+pub struct HostSpec {
+    pub name: &'static str,
+    pub os: &'static str,
+    pub arch: &'static str,
+    pub wsl: bool,
+    pub distro: Option<&'static str>,
+    pub systemd: bool,
+}
+
+pub const HOST_SPECS: &[HostSpec] = &[
+    HostSpec {
+        name: "macbook-pro",
+        os: "macos",
+        arch: "aarch64",
+        wsl: false,
+        distro: None,
+        systemd: false,
+    },
+    HostSpec {
+        name: "ubuntu-wsl",
+        os: "linux",
+        arch: "x86_64",
+        wsl: true,
+        distro: Some("ubuntu"),
+        systemd: true,
+    },
+];
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Host {
+    pub name: String,
+    pub users: Vec<String>,
+    pub unavailable: Option<String>,
+}
+
+impl Host {
+    pub fn is_available(&self) -> bool {
+        self.unavailable.is_none()
+    }
+}
+
+fn is_safe_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
+
+fn list_directories(path: &Path) -> Result<Vec<String>> {
+    let entries =
+        std::fs::read_dir(path).with_context(|| format!("cannot read {}", path.display()))?;
+
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = entry.with_context(|| format!("cannot read {}", path.display()))?;
+        let is_directory = entry
+            .file_type()
+            .with_context(|| format!("cannot inspect {}", entry.path().display()))?
+            .is_dir();
+        if let (true, Some(name)) = (is_directory, entry.file_name().to_str())
+            && is_safe_name(name)
+        {
+            names.push(name.to_owned());
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+fn incompatibility(spec: Option<&HostSpec>, platform: &Platform) -> Option<String> {
+    let Some(spec) = spec else {
+        return Some("bootstrap does not support this host".to_owned());
+    };
+
+    let distro_matches = spec
+        .distro
+        .is_none_or(|distro| platform.distro.as_deref() == Some(distro));
+    let systemd_matches = !spec.systemd || platform.systemd;
+
+    if spec.os != platform.os
+        || spec.arch != platform.arch
+        || spec.wsl != platform.wsl
+        || !distro_matches
+        || !systemd_matches
+    {
+        let mut required = format!("{}/{}", spec.os, spec.arch);
+        if spec.wsl {
+            required.push_str(" WSL");
+        }
+        if let Some(distro) = spec.distro {
+            required.push(' ');
+            required.push_str(distro);
+        }
+        if spec.systemd {
+            required.push_str(" systemd");
+        }
+        return Some(format!("requires {required}, running on {platform}"));
+    }
+
+    None
+}
+
+pub fn discover(dotfiles_dir: &Path, platform: &Platform) -> Result<Vec<Host>> {
+    let hosts_dir = dotfiles_dir.join("nix/hosts");
+    let mut hosts = Vec::new();
+
+    for name in list_directories(&hosts_dir)? {
+        let users_dir = hosts_dir.join(&name).join("users");
+        let users = if users_dir.is_dir() {
+            list_directories(&users_dir)?
+        } else {
+            Vec::new()
+        };
+
+        let spec = HOST_SPECS.iter().find(|spec| spec.name == name);
+        let unavailable = incompatibility(spec, platform).or_else(|| {
+            users
+                .is_empty()
+                .then(|| "no users are defined for this host".to_owned())
+        });
+
+        hosts.push(Host {
+            name,
+            users,
+            unavailable,
+        });
+    }
+
+    Ok(hosts)
+}

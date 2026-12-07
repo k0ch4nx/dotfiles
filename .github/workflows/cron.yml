@@ -64,13 +64,16 @@ jobs:
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Build the bootstrap tool
+        run: nix build --out-link "${RUNNER_TEMP}/bootstrap" --file ./nix/bootstrap
+
       - name: Update flake.lock
         id: update
         env:
           DOTFILES_DIR: ${{ github.workspace }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ./scripts/steps/050-update-flake-lock.sh
+          "${RUNNER_TEMP}/bootstrap/bin/bootstrap" step 050
 
           unexpected_paths="$(git diff --name-only -- . ':(exclude)flake.lock' ':(exclude)flake.nix')"
           if [[ -n "${unexpected_paths}" ]]; then

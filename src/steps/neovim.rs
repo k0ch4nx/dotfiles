@@ -1,34 +1,19 @@
-#!/usr/bin/env bash
+use anyhow::Result;
 
-set -euo pipefail
+use crate::context::Context;
 
-[[ "${BASH_SOURCE[0]}" == "$0" && "${GITHUB_ACTIONS:-}" != 'true' ]] && exit 1
+const CI_HOOK_COMMAND: &str = r###"lua local f = update_neovim_lock; if type(f) ~= "function" then io.stderr:write("100-update-neovim-plugins: hook failed to load\n"); vim.cmd("cquit 1") else f() end"###;
 
-function main() {
-    if [[ "${SKIP_UPDATES:-}" == "1" ]]; then
-        return 0
-    fi
-
-    if [[ "${GITHUB_ACTIONS:-}" != 'true' ]]; then
-        nvim \
-            --headless \
-            -c 'luafile -' <<'LUA'
-local ok, err = pcall(vim.cmd, "Lazy! sync")
+const SYNC_LUA: &str = r###"local ok, err = pcall(vim.cmd, "Lazy! sync")
 if not ok then
     print(err)
     vim.cmd("cquit")
 else
     vim.cmd("qa")
 end
-LUA
-        return
-    fi
+"###;
 
-    nvim \
-        --headless \
-        --cmd 'luafile -' \
-        -c 'lua local f = update_neovim_lock; if type(f) ~= "function" then io.stderr:write("100-update-neovim-plugins: hook failed to load\n"); vim.cmd("cquit 1") else f() end' <<'LUA'
-local function fail(message)
+const CI_HOOK_LUA: &str = r###"local function fail(message)
     io.stderr:write("100-update-neovim-plugins: " .. message .. "\n")
     vim.cmd("cquit 1")
 end
@@ -130,7 +115,83 @@ function update_neovim_lock()
         fail("unexpected error: " .. tostring(err))
     end
 end
-LUA
+"###;
+
+const INSTALL_PARSERS_LUA: &str = r###"local treesitter = require("nvim-treesitter")
+local parsers = treesitter.get_available()
+local ok = treesitter.install(parsers):wait()
+if not ok then
+    vim.cmd("cquit")
+else
+    vim.cmd("qa")
+end
+"###;
+
+const UPDATE_PARSERS_LUA: &str = r###"local treesitter = require("nvim-treesitter")
+local parsers = treesitter.get_installed()
+local ok = treesitter.update(parsers):wait()
+if not ok then
+    vim.cmd("cquit")
+else
+    vim.cmd("qa")
+end
+"###;
+
+const CODEDIFF_LUA: &str = r###"local ok, err = pcall(function()
+    require("lazy").load({ plugins = { "codediff.nvim" } })
+    local installer = require("codediff.core.installer.libvscode_diff")
+    local success, install_err = installer.install()
+    if not success then
+        error(install_err)
+    end
+end)
+
+if not ok then
+    io.stderr:write(tostring(err) .. "\n")
+    vim.cmd("cquit 1")
+else
+    vim.cmd("qa")
+end
+"###;
+
+fn headless(context: &Context, lua: &str) -> Result<()> {
+    context
+        .command("nvim")
+        .args(["--headless", "-c", "luafile -"])
+        .stdin_bytes(lua)
+        .status()
 }
 
-main
+pub fn update_plugins(context: &mut Context) -> Result<()> {
+    if context.skip_updates {
+        return Ok(());
+    }
+
+    if !context.ci {
+        return headless(context, SYNC_LUA);
+    }
+
+    context
+        .command("nvim")
+        .args(["--headless", "--cmd", "luafile -", "-c", CI_HOOK_COMMAND])
+        .stdin_bytes(CI_HOOK_LUA)
+        .status()
+}
+
+pub fn install_treesitter_parsers(context: &mut Context) -> Result<()> {
+    headless(context, INSTALL_PARSERS_LUA)
+}
+
+pub fn update_treesitter_parsers(context: &mut Context) -> Result<()> {
+    if context.skip_updates {
+        return Ok(());
+    }
+    headless(context, UPDATE_PARSERS_LUA)
+}
+
+pub fn update_codediff(context: &mut Context) -> Result<()> {
+    if context.skip_updates {
+        return Ok(());
+    }
+    headless(context, CODEDIFF_LUA)
+}

@@ -1,0 +1,136 @@
+use std::io::Write;
+use std::path::Path;
+
+use anyhow::{Context as _, Result, bail};
+
+use crate::context::{Context, StorePath};
+use crate::flake;
+
+const FALLBACK_SUBSTITUTERS_EXPR: &str = r#"
+                    let
+                      cache = import (
+                        builtins.toPath (builtins.getEnv "DOTFILES_R2_CACHE_FILE")
+                      );
+                    in
+                    builtins.concatStringsSep " " (
+                      builtins.filter (url: builtins.substring 0 5 url != "s3://") cache.substituters
+                    )
+                "#;
+
+pub fn run(context: &mut Context) -> Result<()> {
+    let host = context.require_host()?.to_owned();
+    let flake = flake::reference(&context.dotfiles_dir)?;
+
+    let fallback_substituters = if context.cache_disable_file.exists() {
+        let substituters = context
+            .command("nix")
+            .args([
+                "eval",
+                "--impure",
+                "--raw",
+                "--expr",
+                FALLBACK_SUBSTITUTERS_EXPR,
+            ])
+            .env(
+                "DOTFILES_R2_CACHE_FILE",
+                context.dotfiles_dir.join("nix/r2-cache.nix"),
+            )
+            .output()?;
+        let substituters = substituters.trim_end_matches('\n').to_owned();
+        if substituters.is_empty() {
+            bail!("no fallback substituters are configured");
+        }
+        Some(substituters)
+    } else {
+        None
+    };
+
+    let mut outputs = vec!["system"];
+    if context.is_linux() {
+        outputs.push("home");
+    }
+
+    let mut results = Vec::new();
+    for output in outputs {
+        let mut command = context.command("nix").arg("build");
+        if let Some(substituters) = &fallback_substituters {
+            command = command.args(["--option", "substituters", substituters]);
+        }
+        let printed = command
+            .args([
+                "--accept-flake-config",
+                "--impure",
+                "--no-link",
+                "--no-update-lock-file",
+                "--print-out-paths",
+            ])
+            .arg(format!("{flake}#configurationBuilds.{host}.{output}"))
+            .output()?;
+
+        let result = StorePath::parse(printed.trim_end_matches('\n'))?;
+        match output {
+            "system" => context.results.system = Some(result.clone()),
+            _ => context.results.home = Some(result.clone()),
+        }
+        results.push(result);
+    }
+
+    if let Some(closure_file) = context.closure_file.clone() {
+        write_closure(context, &closure_file, &results)?;
+    }
+
+    Ok(())
+}
+
+fn write_closure(context: &Context, closure_file: &Path, results: &[StorePath]) -> Result<()> {
+    let directory = closure_file
+        .parent()
+        .filter(|directory| !directory.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    if !directory.is_dir() {
+        bail!(
+            "the closure directory {} does not exist",
+            directory.display()
+        );
+    }
+    let base = closure_file
+        .file_name()
+        .with_context(|| format!("invalid closure file {}", closure_file.display()))?
+        .to_string_lossy();
+
+    let listed = context
+        .command("nix")
+        .args(["path-info", "--recursive"])
+        .args(results.iter().map(StorePath::path))
+        .output()?;
+
+    let mut lines: Vec<&str> = listed.lines().collect();
+    lines.sort_unstable();
+    lines.dedup();
+    if lines.iter().all(|line| line.is_empty()) {
+        bail!("the configuration closure is empty");
+    }
+    let mut content = lines.join("\n");
+    content.push('\n');
+
+    let mut temporary = tempfile::Builder::new()
+        .prefix(&format!(".{base}."))
+        .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666))
+        .tempfile_in(directory)
+        .with_context(|| {
+            format!(
+                "the closure directory {} is not writable",
+                directory.display()
+            )
+        })?;
+    temporary
+        .write_all(content.as_bytes())
+        .and_then(|()| temporary.as_file().sync_all())
+        .and_then(|()| {
+            temporary
+                .persist(closure_file)
+                .map(drop)
+                .map_err(|e| e.error)
+        })
+        .with_context(|| format!("cannot write {}", closure_file.display()))
+}

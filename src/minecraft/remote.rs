@@ -1,0 +1,372 @@
+use std::os::unix::process::ExitStatusExt;
+use std::path::Path;
+
+use anyhow::{Result, anyhow, bail};
+use serde_json::Value;
+
+use crate::context::{GITHUB_TOKEN_VAR, Secret, Secrets, WITHHELD, valid_github_token};
+use crate::exec::{Cmd, NIX_FEATURES, Runner};
+
+pub trait Remote {
+    fn latest_loader_version(&self, loader: &str, minecraft_version: &str) -> Result<String>;
+    fn installer_version(&self, loader: &str, loader_version: &str) -> Result<String>;
+    fn installer_hash(&self, url: &str) -> Result<String>;
+}
+
+fn locked_nixpkgs_rev(lock: &Value) -> Option<&str> {
+    let nodes = lock.get("nodes")?;
+    let root = nodes.get(lock.get("root")?.as_str()?)?;
+    let name = root.get("inputs")?.get("nixpkgs")?.as_str()?;
+    nodes.get(name)?.get("locked")?.get("rev")?.as_str()
+}
+
+fn usable(value: &str) -> bool {
+    !value.is_empty() && value != "null"
+}
+
+fn flag(value: Option<&Value>) -> Option<bool> {
+    match value {
+        None | Some(Value::Null) => Some(false),
+        Some(Value::Bool(flag)) => Some(*flag),
+        Some(_) => None,
+    }
+}
+
+fn stable_installer(root: &Value) -> Option<&str> {
+    let mut stable = None;
+    for entry in root.as_array()? {
+        if entry.is_object() && flag(entry.get("stable"))? && stable.is_none() {
+            stable = Some(entry);
+        }
+    }
+    stable?.get("version")?.as_str()
+}
+
+fn first_installer(root: &Value) -> Option<&str> {
+    root.as_array()?.first()?.get("version")?.as_str()
+}
+
+fn fabric_loader(root: &Value) -> Option<&str> {
+    let entries = root.as_array()?;
+    let mut stable = None;
+    for entry in entries {
+        let loader = entry.get("loader");
+        if !entry.is_object() || !loader.is_none_or(|l| l.is_object() || l.is_null()) {
+            return None;
+        }
+        if flag(loader.and_then(|l| l.get("stable")))? && stable.is_none() {
+            stable = Some(entry);
+        }
+    }
+    stable
+        .or(entries.first())?
+        .get("loader")?
+        .get("version")?
+        .as_str()
+}
+
+fn quilt_loader(root: &Value) -> Option<&str> {
+    root.as_array()?
+        .first()?
+        .get("loader")?
+        .get("version")?
+        .as_str()
+}
+
+fn neoforge_version<'a>(root: &'a Value, prefix: &str) -> Option<&'a str> {
+    let versions = root
+        .get("versions")?
+        .as_array()?
+        .iter()
+        .map(Value::as_str)
+        .collect::<Option<Vec<_>>>()?;
+    versions
+        .into_iter()
+        .rfind(|version| version.starts_with(prefix))
+}
+
+fn forge_version<'a>(root: &'a Value, key: &str) -> Option<&'a str> {
+    root.get("promos")?.get(key)?.as_str()
+}
+
+pub struct Tools {
+    runner: Runner,
+    nixpkgs_rev: String,
+    nix_config: Option<Secret>,
+}
+
+fn nix_config(caller: Option<String>, token: Option<&Secret>) -> Option<Secret> {
+    let token = token?;
+    if !valid_github_token(token.expose()) {
+        eprintln!(
+            "warning: the GitHub token has an invalid format; fetching from GitHub without it"
+        );
+        return None;
+    }
+    let mut config = caller.unwrap_or_default();
+    if !config.is_empty() {
+        config.push('\n');
+    }
+    config.push_str(NIX_FEATURES);
+    config.push_str("\naccess-tokens = github.com=");
+    config.push_str(token.expose());
+    Some(Secret::new(config))
+}
+
+impl Tools {
+    pub fn new(runner: &Runner, secrets: &Secrets, caller_nix_config: Option<String>) -> Self {
+        Self {
+            runner: Runner::new(runner.path(), false),
+            nixpkgs_rev: String::new(),
+            nix_config: nix_config(caller_nix_config, secrets.github_token.as_ref()),
+        }
+    }
+
+    fn command(&self, program: &str) -> Cmd<'_> {
+        let command = WITHHELD
+            .iter()
+            .fold(self.runner.command(program), |command, name| {
+                command.env_remove(name)
+            });
+        match (&self.nix_config, program) {
+            (Some(config), "nix") => command.secret_env("NIX_CONFIG", config),
+            _ => command,
+        }
+    }
+
+    pub fn resolve_nixpkgs_rev(&mut self, repository: &Path, ci: bool) -> Result<()> {
+        let rev = std::fs::read_to_string(repository.join("flake.lock"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .and_then(|lock| locked_nixpkgs_rev(&lock).map(str::to_owned))
+            .unwrap_or_default();
+
+        if rev.is_empty() {
+            if ci {
+                bail!("Could not resolve the nixpkgs revision from flake.lock");
+            }
+            eprintln!(
+                "warning: could not resolve the nixpkgs revision from flake.lock; using the nixpkgs registry"
+            );
+        }
+        self.nixpkgs_rev = rev;
+        Ok(())
+    }
+
+    fn nixpkgs_run(&self, package: &str) -> Cmd<'_> {
+        let installable = if self.nixpkgs_rev.is_empty() {
+            format!("nixpkgs#{package}")
+        } else {
+            format!("github:NixOS/nixpkgs/{}#{package}", self.nixpkgs_rev)
+        };
+        self.command("nix")
+            .args([
+                "run",
+                "--unset-env-var",
+                "NIX_CONFIG",
+                "--unset-env-var",
+                GITHUB_TOKEN_VAR,
+            ])
+            .arg(installable)
+            .arg("--")
+    }
+
+    fn fetch(&self, url: &str, pick: impl FnOnce(&Value) -> Option<&str>) -> String {
+        let json = http_text(url);
+        serde_json::from_str(&json)
+            .ok()
+            .and_then(|root| pick(&root).map(|text| text.trim_end_matches('\n').to_owned()))
+            .unwrap_or_default()
+    }
+
+    fn latest_installer(&self, loader: &str, url: &str) -> Result<String> {
+        let version = self.fetch(
+            url,
+            if loader == "fabric" {
+                stable_installer
+            } else {
+                first_installer
+            },
+        );
+        if usable(&version) {
+            Ok(version)
+        } else {
+            bail!("Could not determine the latest {loader} installer version")
+        }
+    }
+
+    fn latest_neoforge_installer(&self, minecraft_version: &str) -> Result<String> {
+        let prefix = neoforge_prefix(minecraft_version)?;
+        let version = self.fetch(
+            "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge",
+            |root| neoforge_version(root, &prefix),
+        );
+        if usable(&version) {
+            Ok(version)
+        } else {
+            bail!("Could not determine the latest neoforge installer version")
+        }
+    }
+
+    fn latest_forge_installer(&self, minecraft_version: &str) -> Result<String> {
+        let key = format!("{minecraft_version}-latest");
+        let version = self.fetch(
+            "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json",
+            |root| forge_version(root, &key),
+        );
+        if usable(&version) {
+            Ok(version)
+        } else {
+            bail!("Could not determine the latest forge installer version")
+        }
+    }
+
+    pub fn packwiz(&self, pack: &Path, args: &[&std::ffi::OsStr]) -> Result<()> {
+        let joined = args
+            .iter()
+            .map(|arg| arg.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let failed = |code: i32| anyhow!("packwiz {joined} failed with exit status {code}");
+
+        let output = match self
+            .nixpkgs_run("packwiz")
+            .args(args)
+            .current_dir(pack)
+            .capture()
+        {
+            Ok(output) => output,
+            Err(error) => {
+                eprintln!("{error:#}");
+                return Err(failed(127));
+            }
+        };
+        let mut combined = output.stdout_text();
+        combined.push_str(&output.stderr_text());
+        let combined = combined.trim_end_matches('\n');
+        if !combined.is_empty() {
+            println!("{combined}");
+        }
+        if output.success() {
+            Ok(())
+        } else {
+            let code = output
+                .status
+                .code()
+                .unwrap_or_else(|| 128 + output.status.signal().unwrap_or(0));
+            Err(failed(code))
+        }
+    }
+}
+
+fn http_text(url: &str) -> String {
+    let result = crate::http::check_proxy_env().and_then(|()| {
+        let mut response = ureq::Agent::config_builder()
+            .tls_config(crate::http::tls_config())
+            .https_only(true)
+            .max_redirects(50)
+            .build()
+            .new_agent()
+            .get(url)
+            .call()?;
+        Ok(response
+            .body_mut()
+            .with_config()
+            .limit(crate::http::BODY_LIMIT)
+            .read_to_string()?)
+    });
+    match result {
+        Ok(text) => text,
+        Err(error) => {
+            eprintln!("error: {error:#}");
+            String::new()
+        }
+    }
+}
+
+fn text_raw(command: Cmd<'_>) -> String {
+    match command.read() {
+        Ok((_, stdout)) => stdout,
+        Err(_) => String::new(),
+    }
+}
+
+impl Remote for Tools {
+    fn latest_loader_version(&self, loader: &str, minecraft_version: &str) -> Result<String> {
+        let nested = |result: Result<String>| {
+            result.unwrap_or_else(|message| {
+                eprintln!("{message:#}");
+                String::new()
+            })
+        };
+        let version = match loader {
+            "fabric" => self.fetch(
+                &format!("https://meta.fabricmc.net/v2/versions/loader/{minecraft_version}"),
+                fabric_loader,
+            ),
+            "quilt" => self.fetch(
+                &format!("https://meta.quiltmc.org/v3/versions/loader/{minecraft_version}"),
+                quilt_loader,
+            ),
+            "neoforge" => nested(self.latest_neoforge_installer(minecraft_version)),
+            "forge" => nested(self.latest_forge_installer(minecraft_version)),
+            _ => bail!("Unsupported loader: {loader}"),
+        };
+        if usable(&version) {
+            Ok(version)
+        } else {
+            bail!("Could not determine the latest {loader} loader version for {minecraft_version}")
+        }
+    }
+
+    fn installer_version(&self, loader: &str, loader_version: &str) -> Result<String> {
+        match loader {
+            "fabric" => {
+                self.latest_installer(loader, "https://meta.fabricmc.net/v2/versions/installer")
+            }
+            "quilt" => {
+                self.latest_installer(loader, "https://meta.quiltmc.org/v3/versions/installer")
+            }
+            "neoforge" | "forge" => Ok(loader_version.to_owned()),
+            _ => bail!("Unsupported loader: {loader}"),
+        }
+    }
+
+    fn installer_hash(&self, url: &str) -> Result<String> {
+        let json = text_raw(self.command("nix").args([
+            "store",
+            "prefetch-file",
+            "--json",
+            "--hash-type",
+            "sha256",
+            url,
+        ]));
+        let hash = serde_json::from_str::<Value>(&json)
+            .ok()
+            .and_then(|root| {
+                root.get("hash")?
+                    .as_str()
+                    .map(|text| text.trim_end_matches('\n').to_owned())
+            })
+            .unwrap_or_default();
+        if usable(&hash) {
+            Ok(hash)
+        } else {
+            bail!("Could not fetch the installer hash for {url}")
+        }
+    }
+}
+
+pub fn neoforge_prefix(minecraft_version: &str) -> Result<String> {
+    let numbers: Vec<&str> = minecraft_version.split('.').collect();
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    if numbers.iter().all(|part| digits(part)) {
+        match numbers.as_slice() {
+            ["1", a, b] => return Ok(format!("{a}.{b}.")),
+            ["1", a] => return Ok(format!("{a}.0.")),
+            [a, b] => return Ok(format!("{a}.{b}.")),
+            _ => {}
+        }
+    }
+    bail!("Unsupported Minecraft version for neoforge: {minecraft_version}")
+}

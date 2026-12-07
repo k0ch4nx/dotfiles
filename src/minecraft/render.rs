@@ -1,0 +1,157 @@
+use std::path::Path;
+
+use anyhow::{Context as _, Result, bail};
+
+use super::pack::{cut, loader_pairs, read_fields, sync_pack_versions};
+use super::remote::Remote;
+
+pub fn loaders(minecraft: &Path, remote: &dyn Remote) -> Result<String> {
+    let mut pairs: Vec<String> = loader_pairs(minecraft)?
+        .iter()
+        .map(|line| cut(line, 2))
+        .collect();
+    pairs.dedup();
+
+    if pairs.is_empty() {
+        return Ok("{ }\n".to_owned());
+    }
+
+    let mut out = String::from("{\n");
+    let mut previous_loader = String::new();
+    for line in &pairs {
+        let fields = read_fields(line, 2);
+        let (loader, minecraft_version) = (&fields[0], &fields[1]);
+        if *loader != previous_loader {
+            if !previous_loader.is_empty() {
+                out.push_str("  };\n");
+            }
+            out.push_str(&format!("  {loader} = {{\n"));
+            previous_loader = loader.clone();
+        }
+
+        let version = remote.latest_loader_version(loader, minecraft_version)?;
+        sync_pack_versions(minecraft, loader, minecraft_version, &version)?;
+
+        out.push_str(&format!("    \"{minecraft_version}\" = \"{version}\";\n"));
+    }
+    out.push_str("  };\n}\n");
+    Ok(out)
+}
+
+fn installer_artifact(
+    loader: &str,
+    minecraft_version: &str,
+    version: &str,
+) -> Result<(String, String)> {
+    let (name, base) = match loader {
+        "fabric" => (
+            format!("fabric-installer-{version}.jar"),
+            format!("https://maven.fabricmc.net/net/fabricmc/fabric-installer/{version}"),
+        ),
+        "quilt" => (
+            format!("quilt-installer-{version}.jar"),
+            format!(
+                "https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer/{version}"
+            ),
+        ),
+        "neoforge" => (
+            format!("neoforge-{version}-installer.jar"),
+            format!("https://maven.neoforged.net/releases/net/neoforged/neoforge/{version}"),
+        ),
+        "forge" => (
+            format!("forge-{minecraft_version}-{version}-installer.jar"),
+            format!(
+                "https://maven.minecraftforge.net/net/minecraftforge/forge/{minecraft_version}-{version}"
+            ),
+        ),
+        _ => bail!("Unsupported loader: {loader}"),
+    };
+    let url = format!("{base}/{name}");
+    Ok((name, url))
+}
+
+fn installer_entry(
+    out: &mut String,
+    remote: &dyn Remote,
+    indent: &str,
+    loader: &str,
+    minecraft_version: &str,
+    version: &str,
+) -> Result<()> {
+    let (name, url) = installer_artifact(loader, minecraft_version, version)?;
+    let hash = remote.installer_hash(&url)?;
+    out.push_str(&format!("{indent}name = \"{name}\";\n"));
+    out.push_str(&format!("{indent}url = \"{url}\";\n"));
+    out.push_str(&format!("{indent}hash = \"{hash}\";\n"));
+    Ok(())
+}
+
+fn loader_installers(
+    out: &mut String,
+    remote: &dyn Remote,
+    loader: &str,
+    lines: &[&String],
+) -> Result<()> {
+    out.push_str(&format!("  {loader} = {{\n"));
+    match loader {
+        "fabric" | "quilt" => {
+            let line = lines
+                .first()
+                .with_context(|| format!("no {loader} versions were found"))?;
+            let fields = read_fields(line, 3);
+            let version = remote.installer_version(loader, &fields[2])?;
+            installer_entry(out, remote, "    ", loader, &fields[1], &version)?;
+        }
+        "neoforge" | "forge" => {
+            let mut previous = String::new();
+            for line in lines {
+                let fields = read_fields(line, 3);
+                let (minecraft_version, loader_version) = (&fields[1], &fields[2]);
+                if *minecraft_version != previous {
+                    if !previous.is_empty() {
+                        out.push_str("    };\n");
+                    }
+                    out.push_str(&format!("    \"{minecraft_version}\" = {{\n"));
+                    previous = minecraft_version.clone();
+                }
+                out.push_str(&format!("      \"{loader_version}\" = {{\n"));
+                installer_entry(
+                    out,
+                    remote,
+                    "        ",
+                    loader,
+                    minecraft_version,
+                    loader_version,
+                )?;
+                out.push_str("      };\n");
+            }
+            out.push_str("    };\n");
+        }
+        _ => {}
+    }
+    out.push_str("  };\n");
+    Ok(())
+}
+
+pub fn installers(minecraft: &Path, remote: &dyn Remote) -> Result<String> {
+    let pairs = loader_pairs(minecraft)?;
+
+    if pairs.is_empty() {
+        return Ok("{ }\n".to_owned());
+    }
+
+    let mut loaders: Vec<String> = pairs.iter().map(|line| cut(line, 1)).collect();
+    loaders.dedup();
+
+    let mut out = String::from("{\n");
+    for loader in &loaders {
+        let prefix = format!("{loader} ");
+        let lines: Vec<&String> = pairs
+            .iter()
+            .filter(|line| line.starts_with(&prefix))
+            .collect();
+        loader_installers(&mut out, remote, loader, &lines)?;
+    }
+    out.push_str("}\n");
+    Ok(out)
+}
