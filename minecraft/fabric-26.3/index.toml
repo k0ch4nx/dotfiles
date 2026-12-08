@@ -62,7 +62,7 @@ metafile = true
 
 [[files]]
 file = "mods/lambdynamiclights.pw.toml"
-hash = "1bcd8fa2d0c2c3390361736420236c2a5331002ae36bb5cba5a062b8708b5ee9"
+hash = "df4b183731ae02be4c0dcd3f8513963244924d4550b8dba18a0ea9113382f214"
 hash-format = "sha256"
 metafile = true
 
@@ -104,19 +104,19 @@ metafile = true
 
 [[files]]
 file = "mods/reeses-sodium-options.pw.toml"
-hash = "161f4cb2ff5fb0fe58bf56d2afad29160916841689f63e63ff21c6eabef6f098"
+hash = "1f750de606a638fce6473ca897adbef73fd6ef8cacc450bc22c03460707f3738"
 hash-format = "sha256"
 metafile = true
 
 [[files]]
 file = "mods/sodium-extra.pw.toml"
-hash = "0b88d6e9ef3dba77e993ac99510253710c41024b887aece26967ccd921889e52"
+hash = "4236b9e5b5db8c65188317f4b0b6f8edbb379539e779a9eedf26bb21420f173f"
 hash-format = "sha256"
 metafile = true
 
 [[files]]
 file = "mods/sodium.pw.toml"
-hash = "be40d93491c2b11f1445f1f92156b27e6187013f4ff627ce6bc9f4765e45d7dc"
+hash = "9d08adfca3cc3b396cf3492b07f83e01b4eeb704081d5b46904a64e0da80165d"
 hash-format = "sha256"
 metafile = true
 
