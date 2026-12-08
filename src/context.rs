@@ -45,10 +45,10 @@ pub const WITHHELD: [&str; 4] = [
 ];
 
 pub fn valid_github_token(token: &str) -> bool {
-    (1..=255).contains(&token.len())
+    !token.is_empty()
         && token
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+            .all(|byte| byte.is_ascii_graphic() && byte != b'#')
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

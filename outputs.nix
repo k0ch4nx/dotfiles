@@ -7,27 +7,8 @@ let
     "x86_64-linux"
   ];
 
-  systemManager = inputs.system-manager // {
-    lib = inputs.system-manager.lib // {
-      makeSystemConfig =
-        args:
-        let
-          upstream = inputs.system-manager.lib.makeSystemConfig;
-          supportsAllowUnsupported = (builtins.functionArgs upstream) ? allowUnsupportedNixpkgs;
-        in
-        upstream (
-          if inputs.nixpkgs.lib.trivial.release == "27.05" && supportsAllowUnsupported then
-            args // { allowUnsupportedNixpkgs = true; }
-          else
-            args
-        );
-    };
-  };
-
   blueprint = inputs.blueprint {
-    inputs = inputs // {
-      system-manager = systemManager;
-    };
+    inherit inputs;
     prefix = "nix/";
     inherit systems;
 
@@ -80,7 +61,7 @@ blueprint
   };
 
   systemConfigs = blueprint.systemConfigs // {
-    cache-bootstrap = systemManager.lib.makeSystemConfig {
+    cache-bootstrap = inputs.system-manager.lib.makeSystemConfig {
       modules = [ ./nix/cache-bootstrap/wsl.nix ];
       specialArgs = {
         flake = inputs.self;

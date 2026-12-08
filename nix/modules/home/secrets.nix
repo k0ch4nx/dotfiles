@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   pkgs,
   ...
@@ -26,7 +27,7 @@ in
 
   age = {
     identityPaths = [
-      ../../../secrets/yubikey-identity.txt
+      "${config.dotfiles.path}/secrets/yubikey-identity.txt"
     ];
 
     package = ageWithYubiKey;
