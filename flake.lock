@@ -145,10 +145,10 @@
     "cc-templates": {
       "flake": false,
       "locked": {
-        "lastModified": 1796699647,
-        "narHash": "sha256-WTWyzVQ7ezuZCmlbjj7X+D7cVN6TrRVG7vlWhAdPcYo=",
+        "lastModified": 1796785905,
+        "narHash": "sha256-bFOgrwcce4YgJ1+3yAAm7C4eiK+Sot39u6AXWT2tPz0=",
         "ref": "refs/heads/main",
-        "rev": "ac80012c31537c54408833f907c9aa034d9dab38",
+        "rev": "ac52035dc8e0532d195b4a2a4b8b5b6e0c3cff35",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/davila7/claude-code-templates.git"
@@ -361,10 +361,10 @@
     "google-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1796754908,
-        "narHash": "sha256-zxzJFXMCw5WzyLKwWSgRJYhLTJio4se+8G+vaoPArDg=",
+        "lastModified": 1796788865,
+        "narHash": "sha256-QhWdfl9glzxWY3cuIvnbOIeuMUeN5rxzJ7lrVOZ4vnE=",
         "ref": "refs/heads/main",
-        "rev": "a7d165b0d1c11f0de1ed7cbc95443c586d40367c",
+        "rev": "d324eaa7eac70a681da83e7da5ac3769117dfdd0",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google/skills.git"
@@ -399,11 +399,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796710576,
-        "narHash": "sha256-CtXp+8J+20o1ujJIWB8DDrRlKYeEKhdS8BHajrOI93E=",
+        "lastModified": 1796790674,
+        "narHash": "sha256-QaGnMLLsQ5OAAZmbvCPVN3gzJbgQKctlXnc/ObujPvY=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "8eb1f6c4d3ab977a0d154dd4f057cdebefaacc1e",
+        "rev": "24e60be4c1e46ad242ef55631be1eabcb5f4065e",
         "type": "github"
       },
       "original": {
@@ -416,10 +416,10 @@
     "i-have-adhd": {
       "flake": false,
       "locked": {
-        "lastModified": 1796699157,
-        "narHash": "sha256-1qv9ndQJOBRHzoCQUg61IZ+ZIi2LRY2sVa7ZU9oV/5M=",
+        "lastModified": 1796774837,
+        "narHash": "sha256-khU2HZcuh6zT1n8dUPbbLC1RtB+Yajmngq3/eOd0Cn4=",
         "ref": "refs/heads/main",
-        "rev": "a4335cffce3664fbbd2731f6f7f376972641a3d8",
+        "rev": "e32d02007cdb317887b52327ea66da0cc9c7a319",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/ayghri/i-have-adhd.git"
@@ -472,11 +472,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1796741889,
-        "narHash": "sha256-47GMbeXoQMzpnc+NGPnngC6sNgTtn6A3cTB7PsDtgs0=",
+        "lastModified": 1796792849,
+        "narHash": "sha256-RQvF2qudZXN5NpylaHYbJDS5gL2hQreVGuPp1517AmM=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "658b3c0a0f2b76e860dd2ba1c5ee6bd5798279c9",
+        "rev": "995bca0358199f071666a1cb9039f243f92515e8",
         "type": "github"
       },
       "original": {
@@ -577,11 +577,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796307004,
-        "narHash": "sha256-sIqF3AGEo0BfrfsKxVQ5jdtEAwMInffjfJ5QCdL83lw=",
+        "lastModified": 1796459985,
+        "narHash": "sha256-AZFmkgxVzf8pAhn1IBXYyU2NJbHI5o0zg+6ptEIfHbA=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "9166c1c574e359658c018c4a8a852ded7e553a18",
+        "rev": "81aaf405385a4a2b475fa9983647adf5e057f87b",
         "type": "github"
       },
       "original": {
@@ -593,11 +593,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1796307004,
-        "narHash": "sha256-sIqF3AGEo0BfrfsKxVQ5jdtEAwMInffjfJ5QCdL83lw=",
+        "lastModified": 1796459985,
+        "narHash": "sha256-AZFmkgxVzf8pAhn1IBXYyU2NJbHI5o0zg+6ptEIfHbA=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "9166c1c574e359658c018c4a8a852ded7e553a18",
+        "rev": "81aaf405385a4a2b475fa9983647adf5e057f87b",
         "type": "github"
       },
       "original": {
@@ -627,10 +627,10 @@
     "openclaw": {
       "flake": false,
       "locked": {
-        "lastModified": 1796761455,
-        "narHash": "sha256-gZrdh/x5UAc5AMnjpRIvYS6gE0Hdgi/naAkDSpdaFxk=",
+        "lastModified": 1796794109,
+        "narHash": "sha256-Cnwzd+vFKR3GqEuoWUV372ieJsj1/9NXO2xsyBoEa7M=",
         "ref": "refs/heads/main",
-        "rev": "968b07a07c03bada49273d101dbf74622bf13f18",
+        "rev": "91f7b8029cb267d1df554817d3d806a731e5f0e7",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/openclaw/openclaw.git"
