@@ -104,7 +104,7 @@ metafile = true
 
 [[files]]
 file = "mods/reeses-sodium-options.pw.toml"
-hash = "1f750de606a638fce6473ca897adbef73fd6ef8cacc450bc22c03460707f3738"
+hash = "1c160383081575a11e08d6cfc5594ab9c73ce5616044bc9de980d6cad28184f4"
 hash-format = "sha256"
 metafile = true
 
@@ -128,13 +128,13 @@ metafile = true
 
 [[files]]
 file = "mods/yacl.pw.toml"
-hash = "7b82bfcde20d2ac0fb158c003caf5288523272ca462f519864ee424912e4e4dd"
+hash = "b8cf7111acc042453d826d6fa7725813ac32b65e7b1d026741323387023159a6"
 hash-format = "sha256"
 metafile = true
 
 [[files]]
 file = "mods/zoomify.pw.toml"
-hash = "4a94b319eec50304ccd9c55a917eb13f913a805e13be79e1c9b8318bae6e7434"
+hash = "ae86fdc9623a69c6ce19c2a56e03e86277cb2b28ef766dfa47b992b861322d02"
 hash-format = "sha256"
 metafile = true
 
