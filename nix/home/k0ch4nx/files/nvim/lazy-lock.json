@@ -28,7 +28,7 @@
   "nvim-dap-disasm": { "branch": "master", "commit": "b1a19c057e9c16921159dc68d6c0d8810c8f474c" },
   "nvim-dap-view": { "branch": "main", "commit": "0d5e27fc6ce2b1cb92f988b33cd83114c8187f44" },
   "nvim-lint": { "branch": "master", "commit": "6bf29b9dbdad60b38b489b23309c22ba6d4c915a" },
-  "nvim-lspconfig": { "branch": "master", "commit": "06aa01dd2fbc5ae0b0da17789c04d1a2c793e731" },
+  "nvim-lspconfig": { "branch": "master", "commit": "679e0746bcc04d523235fe5c3af5a11bd5edf75d" },
   "nvim-notify": { "branch": "master", "commit": "8701bece920b38ea289b457f902e2ad184131a5d" },
   "nvim-surround": { "branch": "main", "commit": "8b47db616ef658b8fc27e61db2896aa2f40134de" },
   "nvim-treesitter": { "branch": "main", "commit": "a7250f678e38943f12cd72c6d962ad564626c0aa" },
