@@ -8,7 +8,7 @@ metafile = true
 
 [[files]]
 file = "mods/bobby.pw.toml"
-hash = "7412c982b4fb5331fdceec4edc1d26746e4c62fbda5bad1f8789ed5e27d7adbb"
+hash = "ba23f8223598bec7c6b6130c2de6051123d79463fba26aa39e8973d24b843eae"
 hash-format = "sha256"
 metafile = true
 
@@ -20,7 +20,7 @@ metafile = true
 
 [[files]]
 file = "mods/chunky.pw.toml"
-hash = "b6e76b7a0d0355c542e5a6fca02e4ef452f6d9c0610da3b02f8554177e3bec31"
+hash = "ee128c3feb71d5b44cee3d5ad6b833cb8a537d17320ad5b734cb8bfd1a503552"
 hash-format = "sha256"
 metafile = true
 
