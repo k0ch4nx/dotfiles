@@ -26,13 +26,13 @@ metafile = true
 
 [[files]]
 file = "mods/cloth-config.pw.toml"
-hash = "14547eb6c0001ea7845955fecf7c0093c2a66ce838fb3e532096ebb28114d912"
+hash = "83e0dd998deba82a665b4a49ed93f144cc2615d10489ce0b2ed75c96040de4f6"
 hash-format = "sha256"
 metafile = true
 
 [[files]]
 file = "mods/fabric-api.pw.toml"
-hash = "dc58c1bbf0b6344f84dcd6f57cd67d61e0eaec018e5492ef93b858dfdbcd4324"
+hash = "885cef171cd554df294b04f3076575912e2e13724e0cc25f2b914240e1198a33"
 hash-format = "sha256"
 metafile = true
 
@@ -74,7 +74,7 @@ metafile = true
 
 [[files]]
 file = "mods/macos-input-fixes.pw.toml"
-hash = "181f2261705517708850b7ab8e439e184508093cb16ff0c841c176e8c8296b0d"
+hash = "038af12c24fd3b7f0e62d3e1267d3ae70fba929ee9442d724bb6ff796059af92"
 hash-format = "sha256"
 metafile = true
 
