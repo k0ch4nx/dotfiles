@@ -61,10 +61,10 @@
     "autoskills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797060413,
-        "narHash": "sha256-uiao5qvAahx5JiKAJpEV1VJJmFigbmzaG0Lt4oRuE58=",
+        "lastModified": 1797244069,
+        "narHash": "sha256-enJOuD8P4hoI9TuyMT+n4Vi2hf1oMgEuAGEyhHEc0bQ=",
         "ref": "refs/heads/main",
-        "rev": "12c48b82908842c3779c77dd8349795c9da14439",
+        "rev": "a45b8d52a36c3b445cb8b9df634bf2242d7154a2",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/midudev/autoskills.git"
@@ -145,10 +145,10 @@
     "cc-templates": {
       "flake": false,
       "locked": {
-        "lastModified": 1797045104,
-        "narHash": "sha256-hEbF7Xusm1RtPAPCnp3GzHWF/o3XCTyj21VB0tgW9XA=",
+        "lastModified": 1797376014,
+        "narHash": "sha256-6gNzcKEzIvJcMyIOE8CCyvMmBjIUcICXQjXMhiMcYos=",
         "ref": "refs/heads/main",
-        "rev": "358f57a886173611e4b32bcfb15f27328f20ec76",
+        "rev": "445968c7cba5ac5517dee4991b05f5a477c26e8a",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/davila7/claude-code-templates.git"
@@ -162,10 +162,10 @@
     "cloudflare-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1796735154,
-        "narHash": "sha256-eHzeAVKHsY+uEMDvSS+pugvFkW72mo4IQRs3GyXzEh0=",
+        "lastModified": 1797335464,
+        "narHash": "sha256-rJPdqH6IVHdbtIkdFWqE1KYAPibwZs7HnE73rDSdcGs=",
         "ref": "refs/heads/main",
-        "rev": "a1a43d22585ad23bc4e51dc45dd70be030315939",
+        "rev": "8ebf273daf72906e3f9b2cef5ec3c3e3e3fe7d96",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/cloudflare/skills.git"
@@ -196,10 +196,10 @@
     "dotnet-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797019559,
-        "narHash": "sha256-4jLCeYXegByjurgqUSZud/xfpWz4v0ulpUTZV4ZYkLw=",
+        "lastModified": 1797380329,
+        "narHash": "sha256-BzKs5ttrJLn40u5tg4Zwc9rhJIMvbRyYXwg+40vMz9o=",
         "ref": "refs/heads/main",
-        "rev": "11b7f5ffa8d773555ec100c3a615a33aed62af3c",
+        "rev": "39efde2d4369230af3e5f430c8c65d79e5287ea9",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/dotnet/skills.git"
@@ -213,10 +213,10 @@
     "ecc": {
       "flake": false,
       "locked": {
-        "lastModified": 1795137225,
-        "narHash": "sha256-EYWX8MAi+Lut9CyR22WFBFYfF0eXAdQOP6+EK5i7uOQ=",
+        "lastModified": 1797366843,
+        "narHash": "sha256-7JC5SOc8unSHtaPb0nT6PkggZjDN08fIfYFeOvGpi84=",
         "ref": "refs/heads/main",
-        "rev": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+        "rev": "bf100d562a6643406a67a0ec3c63a6b68058112f",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/affaan-m/ecc.git"
@@ -304,10 +304,10 @@
     "gemini-cli": {
       "flake": false,
       "locked": {
-        "lastModified": 1797027098,
-        "narHash": "sha256-AWTpm9QlgmL8VtMaSqayk/8fszLjnrJPccZUbARSVWw=",
+        "lastModified": 1797374786,
+        "narHash": "sha256-EtSXGFT1yAv7kC5JjBh801lEGTzCgjm849LlF+iAtqo=",
         "ref": "refs/heads/main",
-        "rev": "2ecf9dce45c43d3277b417a482ec70965cc66203",
+        "rev": "92fd5619b2e0db908f6fbfc66a3544463552b60e",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google-gemini/gemini-cli.git"
@@ -361,10 +361,10 @@
     "google-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797025859,
-        "narHash": "sha256-eaPyKZAPTa38BbOUkIS2wv+9JTRWxdRtFD2uFOrAHg8=",
+        "lastModified": 1797368462,
+        "narHash": "sha256-A/jSA/wCUvc6qMRewYaNb0G/+xgXoYigFtCVmJBzfUQ=",
         "ref": "refs/heads/main",
-        "rev": "28e9c53a55d63aba90db1b675ed06f24278a6455",
+        "rev": "a971ccc41adbc0dba995820afeaf496b32fb3087",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google/skills.git"
@@ -399,11 +399,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797038586,
-        "narHash": "sha256-BAeblF1vhRSieACIPO/f7nRQf3Sg+SjUnzUfTohkbkg=",
+        "lastModified": 1797372053,
+        "narHash": "sha256-SnH10KmTFiuQ/Tih/PLlodIQgxmX3IPPQ4m3S61WWPA=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "0b24159c6be524bdfa9f757e679c3d3f35cae85e",
+        "rev": "14c7e02fed7854dc7b5deb2c146e0baa529cbc77",
         "type": "github"
       },
       "original": {
@@ -472,11 +472,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1797068984,
-        "narHash": "sha256-rQmVXJ4m8RqJSohI7rSHCyDkQNH3XCZt31HmfvPrn6k=",
+        "lastModified": 1797382177,
+        "narHash": "sha256-mYD7MdNQqB2YaGvjJ7WY2efGOG5+AKs1egfDltBObw0=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "be6e7ab25d8a015a90b15b292f3eb81c75aba7b5",
+        "rev": "19214f9d8530791757f8e555f652ab83596627ff",
         "type": "github"
       },
       "original": {
@@ -488,10 +488,10 @@
     "mattpocock-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797067257,
-        "narHash": "sha256-bP71OFKDmF7CRKS2glHeLjGwFMB/+DvgpOgayekyYTA=",
+        "lastModified": 1797336643,
+        "narHash": "sha256-RnswR7dGj+dhw03kHQPl9uui7PN6b7phwArxdFLxOe4=",
         "ref": "refs/heads/main",
-        "rev": "8497ce434abe59d36dc159ef47d46b4f84912c4f",
+        "rev": "4cf254eb8ad1036500595515332f8b3030c25cce",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/mattpocock/skills.git"
@@ -505,10 +505,10 @@
     "modern-web-guidance": {
       "flake": false,
       "locked": {
-        "lastModified": 1796655213,
-        "narHash": "sha256-CtrjFxqTNEYAeRV6H5crXE5QHb8bW0hM/hfuOIvH/DE=",
+        "lastModified": 1797260082,
+        "narHash": "sha256-lod8M7V4xZWiIxeiVGNwwAFh0QfYDr2OIhxNp9T9eRQ=",
         "ref": "refs/heads/main",
-        "rev": "583b65a74d801452949eee62242c1e432b804b1e",
+        "rev": "f86bda736bdb4cf7391e097b74adb0c2c8b700d0",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/GoogleChrome/modern-web-guidance.git"
@@ -543,11 +543,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797049287,
-        "narHash": "sha256-/yr7V0tJzNGnTlTKwgC9R4iTCGrxPJGntqD9C9vg/Qw=",
+        "lastModified": 1797294600,
+        "narHash": "sha256-7KdsVYT/7OLM3q+UHeRBkc1SDps+5JZVy4s41kUjAI4=",
         "owner": "nix-darwin",
         "repo": "nix-darwin",
-        "rev": "7204741c725648d4b954553c856139a7569a379f",
+        "rev": "ae70586711ad0be3f5a17b542809c9bc190f207a",
         "type": "github"
       },
       "original": {
@@ -593,11 +593,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1796878850,
-        "narHash": "sha256-TlmpqH6o1ciXoNPdBIHY8RT2AiH9EOpE5wBr7PCz4eI=",
+        "lastModified": 1797256537,
+        "narHash": "sha256-QIzgOLs/p0uKpRZtU7d/7knPZcySQOLh6c7C5qun2bg=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "aa994752b26810444f71141fd14eb427c0748824",
+        "rev": "898d20eb25585b8c1943adfe41b3da52a14f4575",
         "type": "github"
       },
       "original": {
@@ -627,10 +627,10 @@
     "openclaw": {
       "flake": false,
       "locked": {
-        "lastModified": 1797072976,
-        "narHash": "sha256-pKnrzq3u5Y8Jb0EVREh38XNR8XEep3oPMLw4+JcgNu0=",
+        "lastModified": 1797383254,
+        "narHash": "sha256-ebb2Xcmjv848ZGs50sSiwMmUR/Ta1QUYyKjf9C2W3UA=",
         "ref": "refs/heads/main",
-        "rev": "2f603d782db220ec44de6ef3395da74b8bb0b719",
+        "rev": "ea6e38e3918cc02d220132465e8c1241dbb7a54a",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/openclaw/openclaw.git"
@@ -812,10 +812,10 @@
     "terminal-browser": {
       "flake": false,
       "locked": {
-        "lastModified": 1797056005,
-        "narHash": "sha256-3TKKFRNimsrI1/I3ixndBKFHEm12rpQWiiLxK+foNAU=",
+        "lastModified": 1797382363,
+        "narHash": "sha256-AbBwbFurp9r7sJddDMBvA9Z5wtKiu1h2/4wfNLcvvhA=",
         "ref": "refs/heads/main",
-        "rev": "098231d1bffebe29207fe53b9f8418249e8c607e",
+        "rev": "b29919eaf789dfa93e915df21f1555b56d4019eb",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/zenbu-labs/terminal-browser.git"
@@ -875,10 +875,10 @@
     "wshobson-agents": {
       "flake": false,
       "locked": {
-        "lastModified": 1797038391,
-        "narHash": "sha256-PlZ1uwNADnWuv/coaZMQrd7zvM+eb9421KjUvSrG0d8=",
+        "lastModified": 1797269686,
+        "narHash": "sha256-gva8Zc1N6qYBo73RaIx7JVMYnUEW6ogxVYCEfrWf+og=",
         "ref": "refs/heads/main",
-        "rev": "5f9deaac0f4162d47171d2ba67981ef7ddac9252",
+        "rev": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/wshobson/agents.git"
