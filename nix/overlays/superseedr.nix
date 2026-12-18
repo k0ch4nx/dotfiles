@@ -1,6 +1,6 @@
 final: prev:
 let
-  version = "1.0.17";
+  version = "1.0.18";
 in
 {
   superseedr = prev.rustPlatform.buildRustPackage {
@@ -11,12 +11,10 @@ in
       owner = "Jagalite";
       repo = "superseedr";
       rev = "v${version}";
-      hash = "sha256-NsEQmUFdI0Bl9kQX4Z2rF/tzkzMY/tI/5CPAIXDEJSg=";
+      hash = "sha256-OUW24/VpP3BHYwoVuA837rtQegJGV8d5EsJvDsJTqLQ=";
     };
 
-    cargoHash = "sha256-d7j5+QyYgKK+9y9roTRTkIm1QSjvI3YXSXWvfC2OP2s=";
-
-    doCheck = false;
+    cargoHash = "sha256-nSf+UZ+NVSRxAIuO5h/i/ZnIJFgrxtE9JV+bbCqh/xw=";
 
     nativeBuildInputs = [ prev.pkg-config ];
     buildInputs = [

@@ -1,6 +1,6 @@
 final: prev:
 let
-  version = "0.6.4";
+  version = "0.7.1";
 in
 {
   mdx-language-server = prev.buildNpmPackage rec {
@@ -9,14 +9,14 @@ in
 
     src = prev.fetchurl {
       url = "https://registry.npmjs.org/@mdx-js/language-server/-/language-server-${version}.tgz";
-      hash = "sha256-bbG13FAnRYd58DkK0cRUU6Pq/AP25C/jUgfSgQMumVs=";
+      hash = "sha256-PTi5lJsrIX1iO9bnd8huhxzQH2cFNrb1qjfh/yFCyhg=";
     };
 
     postPatch = ''
       ln -s ${./mdx-language-server/package-lock.json} package-lock.json
     '';
 
-    npmDepsHash = "sha256-MAoUGLnirlBtAXPf8YCn6BMFIXzLGVsDpOIlrdkiB3c=";
+    npmDepsHash = "sha256-rIDiEZepxfDNJUHg6lhLcb0nf32g+g50DSfxLxfG7eo=";
 
     dontNpmBuild = true;
 
