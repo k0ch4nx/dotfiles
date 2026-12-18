@@ -139,17 +139,6 @@ jobs:
               exit 1
             }
 
-      - name: Configure WSL swap
-        shell: powershell
-        run: |
-          $configPath = Join-Path $env:USERPROFILE ".wslconfig"
-          @'
-          [wsl2]
-          swap=16GB
-          '@ | Set-Content -Path $configPath -Encoding ascii
-          wsl.exe --shutdown
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       - name: Register Ubuntu WSL distribution
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
         with:
@@ -179,9 +168,6 @@ jobs:
             }
 
             wsl.exe --distribution Ubuntu -- cat /etc/os-release
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-            wsl.exe --distribution Ubuntu -- swapon --show --bytes
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Checkout

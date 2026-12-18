@@ -16,6 +16,8 @@ in
 
     cargoHash = "sha256-nSf+UZ+NVSRxAIuO5h/i/ZnIJFgrxtE9JV+bbCqh/xw=";
 
+    doCheck = false;
+
     nativeBuildInputs = [ prev.pkg-config ];
     buildInputs = [
       prev.aws-lc

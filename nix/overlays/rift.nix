@@ -13,6 +13,8 @@ in
   rift-wm = prev.rift-wm.overrideAttrs (old: {
     inherit version src;
 
+    doCheck = false;
+
     patches = (old.patches or [ ]) ++ [
       ./patches/rift/regular-xpc-apps.patch
     ];

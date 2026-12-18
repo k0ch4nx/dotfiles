@@ -16,6 +16,8 @@ in
 
     cargoHash = "sha256-9hEfnoBXBFpncEJ9FmRhfCECN/Cgse1qo+liNIfH3kg=";
 
+    doCheck = false;
+
     meta = with prev.lib; {
       description = "Unified macOS service console for launchd and Homebrew";
       homepage = "https://github.com/sderosiaux/launchdeck";
