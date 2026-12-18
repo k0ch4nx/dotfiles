@@ -119,10 +119,6 @@
       url = "git+https://github.com/openai/skills.git?shallow=1";
       flake = false;
     };
-    openclaw = {
-      url = "git+https://github.com/openclaw/openclaw.git?shallow=1";
-      flake = false;
-    };
     spring-boot-skills = {
       url = "git+https://github.com/rrezartprebreza/spring-boot-skills.git?shallow=1";
       flake = false;

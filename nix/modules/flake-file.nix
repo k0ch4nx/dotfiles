@@ -143,11 +143,6 @@ in
         flake = false;
       };
 
-      openclaw = {
-        url = "git+https://github.com/openclaw/openclaw.git?shallow=1";
-        flake = false;
-      };
-
       autoskills = {
         url = "git+https://github.com/midudev/autoskills.git?shallow=1";
         flake = false;
