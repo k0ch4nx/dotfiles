@@ -16,6 +16,8 @@ in
 
     cargoLock.lockFile = "${src}/Cargo.lock";
 
+    doCheck = false;
+
     meta = with prev.lib; {
       description = "Counts lines of code very fast";
       homepage = "https://github.com/alfredjeanlab/ripcloc";

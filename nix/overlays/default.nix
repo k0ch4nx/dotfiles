@@ -2,7 +2,6 @@ let
   overlayPaths = [
     ./difit.nix
     ./gamdl.nix
-    ./haskell-package-bounds.nix
     ./mdx-language-server.nix
     ./plannotator.nix
     ./ripcloc.nix
@@ -11,9 +10,12 @@ let
   ];
 
   darwinOverlayPaths = [
+    ./blender.nix
     ./borders.nix
+    ./jolt-physics.nix
     ./launchdeck.nix
     ./omni.nix
+    ./opentimelineio.nix
     ./rift.nix
     ./terminal-browser.nix
     ./vmware-fusion.nix

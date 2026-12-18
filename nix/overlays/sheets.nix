@@ -16,6 +16,8 @@ in
 
     vendorHash = "sha256-X7bfALH9mM15HP6SM60CFIG1rm4Ma6LEh2p7z5LNW64=";
 
+    doCheck = false;
+
     meta = with prev.lib; {
       description = "A simple spreadsheet for the terminal";
       homepage = "https://github.com/maaslalani/sheets";

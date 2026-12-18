@@ -1,6 +1,6 @@
 final: prev:
 let
-  version = "0.16.4";
+  version = "0.19.0";
 in
 {
   terminal-browser = prev.stdenv.mkDerivation {
@@ -9,7 +9,7 @@ in
 
     src = prev.fetchurl {
       url = "https://terminal-browser.sh/install/dl/stable/v${version}/terminal-browser-darwin-arm64.tar.gz";
-      sha256 = "sha256-tVbble0mMHq+6o6u3V825rC7AVpD18F0Qv7Cld1p1ZU=";
+      sha256 = "sha256-6kibtkqhuQ7b4ysmPo9+zJ2g4P2jjiAKp+/bPENrbjQ=";
     };
 
     dontConfigure = true;

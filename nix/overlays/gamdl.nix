@@ -117,8 +117,6 @@ in
       structlog
     ];
 
-    doCheck = false;
-
     meta = with prev.lib; {
       description = "Apple Music downloader";
       homepage = "https://github.com/glomatico/gamdl";
