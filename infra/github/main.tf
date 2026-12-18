@@ -41,3 +41,8 @@ resource "github_repository_ruleset" "main" {
     }
   }
 }
+
+resource "github_repository_dependabot_security_updates" "this" {
+  repository = data.github_repository.this.name
+  enabled    = false
+}

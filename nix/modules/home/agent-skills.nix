@@ -57,12 +57,6 @@
         idPrefix = "ecc";
       };
 
-      openclaw-github = {
-        input = "openclaw";
-        idPrefix = "openclaw-github";
-        subdir = "skills";
-      };
-
       svelte5-best-practices = {
         input = "autoskills";
         idPrefix = "svelte5-best-practices";
