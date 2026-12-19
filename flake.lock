@@ -145,10 +145,10 @@
     "cc-templates": {
       "flake": false,
       "locked": {
-        "lastModified": 1797614767,
-        "narHash": "sha256-8X4gaPLHRMhCWg+P6KJIveW9VhoeG4J/7M/5urzzYa0=",
+        "lastModified": 1797649945,
+        "narHash": "sha256-m1l42uwFXDPx9qxyKsq5pJl2ZiO6l3VcdPWVlzYmQ5E=",
         "ref": "refs/heads/main",
-        "rev": "a9c0cda8aae4fde060f2dfd715767341eda1188f",
+        "rev": "98fdb7011376923435410664bda4f85e8f7c3e6f",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/davila7/claude-code-templates.git"
@@ -361,10 +361,10 @@
     "google-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797634207,
-        "narHash": "sha256-bh6myokQU8Yv+GWNYUzXaPi+LgbbI/gwpv0Yq1P2kJ8=",
+        "lastModified": 1797638895,
+        "narHash": "sha256-8a90J7/L6Cu+gK8dWPNeMqo6LjvjdKN8kQDjqKPY6Pw=",
         "ref": "refs/heads/main",
-        "rev": "b60d7c7355ec16a93766b7f66c6bbc104b62f859",
+        "rev": "4f45609398939b38c39045e4c1d0a184b99838ac",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google/skills.git"
@@ -472,11 +472,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1797634192,
-        "narHash": "sha256-o5dLpLA4dN05l/1xuZdv1GJGcPmzoEVo73rCIDFywlk=",
+        "lastModified": 1797654968,
+        "narHash": "sha256-h08YA2cjM8vuHrilpfy0pElgF+sleyO4tg/0AeLjbFE=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "1d39a74b922a9ccad32fbc2751c874452c327d2d",
+        "rev": "556c16fbbf65fad13c359d1009e64dab0f280e8d",
         "type": "github"
       },
       "original": {
