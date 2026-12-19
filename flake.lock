@@ -472,11 +472,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1797708070,
-        "narHash": "sha256-wq0zslWg4DmiDUE/U7vNbfIyd/F0HyPNDWuI3LGkcG4=",
+        "lastModified": 1797714415,
+        "narHash": "sha256-w8fE36946rPKusFi9hRjco/hwNyucChiQEDy2mLZ27o=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "3d15c4f287c32d10155f55547d1d6f9eab55498b",
+        "rev": "cd3eb9f6f12ef3758857e8fecf913026de7e565d",
         "type": "github"
       },
       "original": {
@@ -794,10 +794,10 @@
     "terminal-browser": {
       "flake": false,
       "locked": {
-        "lastModified": 1797622250,
-        "narHash": "sha256-l3eOpiDftIr21Tt+w95He5F0OUULqj2itGuTowOuy3w=",
+        "lastModified": 1797718819,
+        "narHash": "sha256-IDkoOOENcVJHRRIMbXlZCz2mKH2fXDLotLthlcT/tHo=",
         "ref": "refs/heads/main",
-        "rev": "47fa297efb53699b9d59c6bc9bca64b237014000",
+        "rev": "cb24c74a56e115510173d65f85207ff5ea82b2f2",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/zenbu-labs/terminal-browser.git"
