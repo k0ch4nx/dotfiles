@@ -145,10 +145,10 @@
     "cc-templates": {
       "flake": false,
       "locked": {
-        "lastModified": 1797742294,
-        "narHash": "sha256-kQ1Xcuw0+NUJfwmbM3vvlCY/nU5HomafG/LdpG0ez14=",
+        "lastModified": 1797778956,
+        "narHash": "sha256-87SWH/GC7850aaH/yFC4cIVh2xtiA+bfmN60kNhFCRE=",
         "ref": "refs/heads/main",
-        "rev": "1700a93c87f85bd3a2902ef1d6e27a63bd8ac8d1",
+        "rev": "e91df4fb103ca249186403051f702418ac5f130b",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/davila7/claude-code-templates.git"
@@ -213,10 +213,10 @@
     "ecc": {
       "flake": false,
       "locked": {
-        "lastModified": 1797774913,
-        "narHash": "sha256-8KN5cboIM7ofDcX+7739d2rwAfE4QZ8KTxKvGeLKrEM=",
+        "lastModified": 1797779008,
+        "narHash": "sha256-pC2y/Px7GmSXeyzyhuXcQ7yA6PHDxBo5mMBk+H3DKL4=",
         "ref": "refs/heads/main",
-        "rev": "8dd02081969a5f40465826c163401992eff72911",
+        "rev": "58749dcbb288910eafe63fe521fe4180beb05596",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/affaan-m/ecc.git"
@@ -472,11 +472,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1797765218,
-        "narHash": "sha256-8PgsEoiLdIy7XZ0ET8WMVpYt9OR8FIYdNXTB9omg9kY=",
+        "lastModified": 1797792449,
+        "narHash": "sha256-jsb6TBMCmJ2Pqh60HPNMVVM7GifIxntgUomdpoK6cKQ=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "413e23fe4d8be2d4316dfb80a2049beefc77c26a",
+        "rev": "6f612c8fefda51cc88a6ea13da6922de8d00899a",
         "type": "github"
       },
       "original": {
