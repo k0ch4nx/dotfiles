@@ -213,10 +213,10 @@
     "ecc": {
       "flake": false,
       "locked": {
-        "lastModified": 1797779008,
-        "narHash": "sha256-pC2y/Px7GmSXeyzyhuXcQ7yA6PHDxBo5mMBk+H3DKL4=",
+        "lastModified": 1797857489,
+        "narHash": "sha256-iMMS7Rh7AABScJh67InmKZyZuvkJhaNXI2X7wnTze3s=",
         "ref": "refs/heads/main",
-        "rev": "58749dcbb288910eafe63fe521fe4180beb05596",
+        "rev": "8e117c83efddc930041cb47496b3b23c9bfd2e29",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/affaan-m/ecc.git"
@@ -361,10 +361,10 @@
     "google-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797638895,
-        "narHash": "sha256-8a90J7/L6Cu+gK8dWPNeMqo6LjvjdKN8kQDjqKPY6Pw=",
+        "lastModified": 1797843354,
+        "narHash": "sha256-RfTIcwTh4FTsG84kWLTSR8/+iD5t5NwBfgtNrctpEfc=",
         "ref": "refs/heads/main",
-        "rev": "4f45609398939b38c39045e4c1d0a184b99838ac",
+        "rev": "7a82f41ee9c481903c043c50e95e9f8f87a903df",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google/skills.git"
@@ -733,11 +733,11 @@
         "userborn": "userborn"
       },
       "locked": {
-        "lastModified": 1796690513,
-        "narHash": "sha256-Qj+O1zwZ9IPWdmKHy8pa7q0nFGcYjjgEiG120ZhaB9M=",
+        "lastModified": 1797854761,
+        "narHash": "sha256-aTW17ZUxKk0J9M9f7+QqGsypKlb02IedwdZStdggFXA=",
         "owner": "numtide",
         "repo": "system-manager",
-        "rev": "f4fcf9d73fb25bc0ac932c4132806dfcce9d5fe6",
+        "rev": "aef0bac2638479c136c9855510e07a3c72f8c740",
         "type": "github"
       },
       "original": {
@@ -794,10 +794,10 @@
     "terminal-browser": {
       "flake": false,
       "locked": {
-        "lastModified": 1797823750,
-        "narHash": "sha256-xFHtS95aNyK3RVvTHq89a3WbKFzriSt5J9BsVjYwhS4=",
+        "lastModified": 1797830425,
+        "narHash": "sha256-E1aG0PsI6rP3INaWPEhrXYeoK55g6bygzQVOAjk3dhA=",
         "ref": "refs/heads/main",
-        "rev": "8703f76fecdeba4949de4765cf6cd020dad740f3",
+        "rev": "bda24d6397177d08d4419a9d3a22e5980cce6f64",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/zenbu-labs/terminal-browser.git"
