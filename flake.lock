@@ -61,10 +61,10 @@
     "autoskills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797244069,
-        "narHash": "sha256-enJOuD8P4hoI9TuyMT+n4Vi2hf1oMgEuAGEyhHEc0bQ=",
+        "lastModified": 1797889614,
+        "narHash": "sha256-W0ASmQFtEs5JPWNbm72sc4BlxRk7PDakgbMu8giv+14=",
         "ref": "refs/heads/main",
-        "rev": "a45b8d52a36c3b445cb8b9df634bf2242d7154a2",
+        "rev": "43761937f6258bb4ab61ca1e1688543ace1e95a4",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/midudev/autoskills.git"
@@ -213,10 +213,10 @@
     "ecc": {
       "flake": false,
       "locked": {
-        "lastModified": 1797857489,
-        "narHash": "sha256-iMMS7Rh7AABScJh67InmKZyZuvkJhaNXI2X7wnTze3s=",
+        "lastModified": 1797873856,
+        "narHash": "sha256-2Xtj+VRkvWeA50ufwjd2fTTPyMkO9TrdvBBPIp39VMw=",
         "ref": "refs/heads/main",
-        "rev": "8e117c83efddc930041cb47496b3b23c9bfd2e29",
+        "rev": "2cf567c031dc11b42375b90924b6bbeed6bed43e",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/affaan-m/ecc.git"
@@ -304,10 +304,10 @@
     "gemini-cli": {
       "flake": false,
       "locked": {
-        "lastModified": 1797632259,
-        "narHash": "sha256-MmBcxslnD8cYFyxyic4INVq48ZUKL0t6v+cfqOQLGU4=",
+        "lastModified": 1797883962,
+        "narHash": "sha256-mneWFqD5jTklw4ZDJ1TZzBOI7IZwversP96NeaVXCjU=",
         "ref": "refs/heads/main",
-        "rev": "84cf74b131c2fce9c57d6f7aa7fff2602149b146",
+        "rev": "153967b395520a79fb9c1839eaa47c0fb73764c0",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google-gemini/gemini-cli.git"
@@ -472,11 +472,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1797827212,
-        "narHash": "sha256-kH3yOaAsoMD9OuveGpuv0q1bkbr73Rfu18eJtKN04ws=",
+        "lastModified": 1797889543,
+        "narHash": "sha256-6ftYdHFzzwbOXtFf+W6SkzoKixMfJo7+ReRvgvuC1Ao=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "0514d242fe44cc40c30fc344e2084b05e8ec04fc",
+        "rev": "f740d716ab38d02dad1859acb6651581acf1b861",
         "type": "github"
       },
       "original": {
@@ -733,11 +733,11 @@
         "userborn": "userborn"
       },
       "locked": {
-        "lastModified": 1797854761,
-        "narHash": "sha256-aTW17ZUxKk0J9M9f7+QqGsypKlb02IedwdZStdggFXA=",
+        "lastModified": 1797859169,
+        "narHash": "sha256-7HRrW9k7F53YZBODgzJp3ZeZv19B5grfRSrP3bP+lRE=",
         "owner": "numtide",
         "repo": "system-manager",
-        "rev": "aef0bac2638479c136c9855510e07a3c72f8c740",
+        "rev": "3e5abde510a953185d463cfeb18b60c4577c2dbf",
         "type": "github"
       },
       "original": {
@@ -794,10 +794,10 @@
     "terminal-browser": {
       "flake": false,
       "locked": {
-        "lastModified": 1797830425,
-        "narHash": "sha256-E1aG0PsI6rP3INaWPEhrXYeoK55g6bygzQVOAjk3dhA=",
+        "lastModified": 1797888993,
+        "narHash": "sha256-9jpXL6WrDxbryfEo31SRTlV7EpebRY35eJ7BKZpAgfs=",
         "ref": "refs/heads/main",
-        "rev": "bda24d6397177d08d4419a9d3a22e5980cce6f64",
+        "rev": "424e805977f7ce989df1cf7fdee0a7e9001da6ea",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/zenbu-labs/terminal-browser.git"
@@ -857,10 +857,10 @@
     "wshobson-agents": {
       "flake": false,
       "locked": {
-        "lastModified": 1797269686,
-        "narHash": "sha256-gva8Zc1N6qYBo73RaIx7JVMYnUEW6ogxVYCEfrWf+og=",
+        "lastModified": 1797885728,
+        "narHash": "sha256-EWZjwOzvrqdAjBlZ8dYTEzs+Dn0uDTMPzKzJVA199Qw=",
         "ref": "refs/heads/main",
-        "rev": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
+        "rev": "9b7e23a38c2224c4e5d04bcda73b690a529f9e97",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/wshobson/agents.git"
