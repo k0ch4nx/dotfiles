@@ -61,10 +61,10 @@
     "autoskills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797889614,
-        "narHash": "sha256-W0ASmQFtEs5JPWNbm72sc4BlxRk7PDakgbMu8giv+14=",
+        "lastModified": 1797891409,
+        "narHash": "sha256-Kn5jqQfvdYwiyDk7W+AxPRqa+zS80gqpM0bkeMKHKx4=",
         "ref": "refs/heads/main",
-        "rev": "43761937f6258bb4ab61ca1e1688543ace1e95a4",
+        "rev": "468bd2da67b6b457cea4e05207f91b66551b8858",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/midudev/autoskills.git"
@@ -145,10 +145,10 @@
     "cc-templates": {
       "flake": false,
       "locked": {
-        "lastModified": 1797826798,
-        "narHash": "sha256-qLo3wOTaYC870iayLeg25XfAocSL1iXz4jaojdT7T9U=",
+        "lastModified": 1797909220,
+        "narHash": "sha256-3isDeV3SA+198gJbhsaMN65m3aYRKsI6sCFdVAsX0nc=",
         "ref": "refs/heads/main",
-        "rev": "3a8472fa2cf869ed66292ca31a2a81bd18af1366",
+        "rev": "ab51299514b05a9f85972951b98f197d4eecfbb8",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/davila7/claude-code-templates.git"
@@ -361,10 +361,10 @@
     "google-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797843354,
-        "narHash": "sha256-RfTIcwTh4FTsG84kWLTSR8/+iD5t5NwBfgtNrctpEfc=",
+        "lastModified": 1797890124,
+        "narHash": "sha256-1bEotENd0B4CYzhV29ljFY7SXtVg3gqyBZkcRXCnj2Y=",
         "ref": "refs/heads/main",
-        "rev": "7a82f41ee9c481903c043c50e95e9f8f87a903df",
+        "rev": "50f46fa074ee77168d1d3ea8b01bc859b33a95be",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google/skills.git"
@@ -399,11 +399,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797815796,
-        "narHash": "sha256-DVhh6FBWhNCP/NzgtHKktI8FXm163JDjpX1DCwShFcg=",
+        "lastModified": 1797895189,
+        "narHash": "sha256-2V/4Rjnoj03zHPd8u4Y1iREXmCli9cF/SktcbP6Ge4I=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "1292bd7ad19090ec8257dbbc5ad5eda19e065f0a",
+        "rev": "85679df5b9599b65f9585b2cd0a763839bc3b5e5",
         "type": "github"
       },
       "original": {
@@ -472,11 +472,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1797889543,
-        "narHash": "sha256-6ftYdHFzzwbOXtFf+W6SkzoKixMfJo7+ReRvgvuC1Ao=",
+        "lastModified": 1797900442,
+        "narHash": "sha256-MS3aw4UQtPSK85AXI+59ND6oyNSQL6DNlGU7KAcAvn8=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "f740d716ab38d02dad1859acb6651581acf1b861",
+        "rev": "7d5bc99b10c70416faeb2003124c8c4defaee5f2",
         "type": "github"
       },
       "original": {
@@ -794,10 +794,10 @@
     "terminal-browser": {
       "flake": false,
       "locked": {
-        "lastModified": 1797888993,
-        "narHash": "sha256-9jpXL6WrDxbryfEo31SRTlV7EpebRY35eJ7BKZpAgfs=",
+        "lastModified": 1797896282,
+        "narHash": "sha256-q/DHKTbx6DEOze+reXt2HS3+FFNSTjGx0GLJOb4cv7o=",
         "ref": "refs/heads/main",
-        "rev": "424e805977f7ce989df1cf7fdee0a7e9001da6ea",
+        "rev": "73675bb2cd2fed5142273f2dbe7b58cd09b84ab9",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/zenbu-labs/terminal-browser.git"
