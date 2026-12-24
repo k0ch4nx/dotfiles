@@ -213,10 +213,10 @@
     "ecc": {
       "flake": false,
       "locked": {
-        "lastModified": 1797938240,
-        "narHash": "sha256-h6hDi7SqNCLDM0WAX0rQJazDoN64kliAiFssDw7UPLo=",
+        "lastModified": 1798030261,
+        "narHash": "sha256-+4mGuWXyB/ocV7lgtMDs14Y68GpBLfpmu6n753W/eAU=",
         "ref": "refs/heads/main",
-        "rev": "40de59afeb0e345d880c9847ee7e4abaf77a918e",
+        "rev": "88e768f5966094ce7ee163d205ce61c0a566ae31",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/affaan-m/ecc.git"
@@ -361,10 +361,10 @@
     "google-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797991361,
-        "narHash": "sha256-SKpW2IuKRXnS8kf8OP7cVaLuNo8Uv++yePcE17DtH2U=",
+        "lastModified": 1798041810,
+        "narHash": "sha256-hq3chcXu1ZUAW8rVRVRsvIMrtT1I9F1n1N2pXICHCiE=",
         "ref": "refs/heads/main",
-        "rev": "1e081a7ac3b3b7dcc75d368f6bdef2eb1ffebc89",
+        "rev": "1b23be6297ecd234c1c6844b7222c5c2239a0c98",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/google/skills.git"
@@ -399,11 +399,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797947730,
-        "narHash": "sha256-k43TF/UcOVGea9bDjoanhevvhwjc2xe+JACCdN8cMys=",
+        "lastModified": 1798047849,
+        "narHash": "sha256-2i31FPtlkkKcV4AMkHLDzn9FttfS43mB614vQ1CWMcY=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "2bceff1495c3d01fd16f646361c7916b4c1a577c",
+        "rev": "ed41c13dd52700787c21d860c1a916e142d2bd44",
         "type": "github"
       },
       "original": {
@@ -472,11 +472,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1798005845,
-        "narHash": "sha256-rIsZCNtX69UwUtzWCSPoAKdZxHiAnJx0MHiueylEz7o=",
+        "lastModified": 1798071397,
+        "narHash": "sha256-2kFeTtTcaFU0B75GNqkf/oOIRfcPUi3u3ruGBzw2SqM=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "e5e483bbf77175d7f71e3e656021c6644bd2f774",
+        "rev": "73014888407103b6814ebc265fa302d9ee4b34f7",
         "type": "github"
       },
       "original": {
@@ -488,10 +488,10 @@
     "mattpocock-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797670499,
-        "narHash": "sha256-4hKYMz0//J5qbnQK8kNRJ5Vf/4oVByDMbnRZwazRuGM=",
+        "lastModified": 1798036231,
+        "narHash": "sha256-UxnLdzz4tYBNmHkEO561veiUpxpR4iMlgHQL5dLLuTw=",
         "ref": "refs/heads/main",
-        "rev": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+        "rev": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/mattpocock/skills.git"
@@ -693,10 +693,10 @@
     "spring-boot-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1797947258,
-        "narHash": "sha256-+fabdUh3sQbfmGE+JDOAMVmQmBKHEfaiWy8DELmsQQA=",
+        "lastModified": 1798022963,
+        "narHash": "sha256-zQsqgFj5wapYImqonQjjAI2Ozerl0vMwqPSI9Qfu5gw=",
         "ref": "refs/heads/main",
-        "rev": "7c2c402617329abe72a8aa438a9fa6135e79e4b0",
+        "rev": "e148bbe77c7a98305769e38abbe20002cee63c6f",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/rrezartprebreza/spring-boot-skills.git"
@@ -794,10 +794,10 @@
     "terminal-browser": {
       "flake": false,
       "locked": {
-        "lastModified": 1797965360,
-        "narHash": "sha256-nONc36Vduh+NaPyMeaN47eKq07PoOw2owV8yzWaebqQ=",
+        "lastModified": 1798064947,
+        "narHash": "sha256-xa26DjuGKaeE7AzhUSoDsWtz+VGpkSSrBpFu50Ux2xI=",
         "ref": "refs/heads/main",
-        "rev": "40b2bf0185350f49e4b90ef899c7dd9989720d95",
+        "rev": "083e8c1e4f4acb4471727d313a5f92dc81e1198a",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/zenbu-labs/terminal-browser.git"
@@ -857,10 +857,10 @@
     "wshobson-agents": {
       "flake": false,
       "locked": {
-        "lastModified": 1797978501,
-        "narHash": "sha256-LAZYxKSoIuEuXdCSX0STpvK7tF9fWELaG8K6ZIwKRaM=",
+        "lastModified": 1798063937,
+        "narHash": "sha256-EEAEzITudcYv5tPcG7jUFVa+IOqXBgV2bj++RlNl19E=",
         "ref": "refs/heads/main",
-        "rev": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+        "rev": "22b67eee97c95dff12f18905aaa5b76b4b8881b2",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/wshobson/agents.git"
