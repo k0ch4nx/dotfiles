@@ -145,10 +145,10 @@
     "cc-templates": {
       "flake": false,
       "locked": {
-        "lastModified": 1798139550,
-        "narHash": "sha256-VFEuDcgEkyI5nizP5tObYCZNLjS5BzcFXtYE6aZxv8g=",
+        "lastModified": 1798168411,
+        "narHash": "sha256-4M18Frr7digv4D9d3vTf88foKCMcq8IUBiqZfqeWICE=",
         "ref": "refs/heads/main",
-        "rev": "2d26f609423074c07bcc5efa5c67e76a331f93de",
+        "rev": "1c7e268428bedd77ebac16662747a78780ea95f3",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/davila7/claude-code-templates.git"
@@ -472,11 +472,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1798158634,
-        "narHash": "sha256-pAVkpxn3ZdKt3KFSZd7MgCzDd4TxB07Z89dndggVj3o=",
+        "lastModified": 1798172209,
+        "narHash": "sha256-4WKyfu5aLJGqMKK+vbMgpmVFUO0HDix5ifz749SpQ00=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "e160667e5cdde7c735a8b901c4c90cd13f869b4a",
+        "rev": "5e4913b73623c8c07ac9a52f55744527f7d4e636",
         "type": "github"
       },
       "original": {
@@ -593,11 +593,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1797493581,
-        "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A=",
+        "lastModified": 1798117420,
+        "narHash": "sha256-3JbMOm22c9+edqJPdHHyrNy2zn7h1H2W5NJuYBT8C/M=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "1e69be93f90631933f1b6cb823bc985c152d2575",
+        "rev": "c6886d43ba48ee635b6fdd0959ce725b4d72efd2",
         "type": "github"
       },
       "original": {
@@ -794,10 +794,10 @@
     "terminal-browser": {
       "flake": false,
       "locked": {
-        "lastModified": 1798064947,
-        "narHash": "sha256-xa26DjuGKaeE7AzhUSoDsWtz+VGpkSSrBpFu50Ux2xI=",
+        "lastModified": 1798170076,
+        "narHash": "sha256-9ABkjSAyG/sW6wma8T3uwIJFYDjzDq34Lk7lGoPKf0w=",
         "ref": "refs/heads/main",
-        "rev": "083e8c1e4f4acb4471727d313a5f92dc81e1198a",
+        "rev": "19ebbe5de374b9fd4ff09dd9fae6efbe09c2222c",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/zenbu-labs/terminal-browser.git"
