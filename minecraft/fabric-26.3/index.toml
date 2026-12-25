@@ -14,7 +14,7 @@ metafile = true
 
 [[files]]
 file = "mods/c2me-fabric.pw.toml"
-hash = "21d83b437d13e672c12f4760320c0b487ab8fbc6bd5f5a4a051ef54a44ebea21"
+hash = "8692e241e2359e37b1682f5889f7314b1aec6dd7ba2eb111332463a5f28a1acd"
 hash-format = "sha256"
 metafile = true
 
