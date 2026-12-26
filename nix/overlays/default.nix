@@ -14,11 +14,14 @@ let
     ./borders.nix
     ./jolt-physics.nix
     ./launchdeck.nix
+    ./lldb.nix
     ./omni.nix
     ./opentimelineio.nix
     ./rift.nix
     ./terminal-browser.nix
     ./vmware-fusion.nix
+    ./vvenc.nix
+    ./wezterm.nix
   ];
 
   onlyDarwin =
