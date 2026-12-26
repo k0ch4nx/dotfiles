@@ -2,6 +2,25 @@ final: prev:
 let
   pythonPackages = prev.python313Packages;
 
+  cmakeBin = prev.writeShellScriptBin "cmake" ''
+    exec ${prev.cmake}/bin/cmake "$@"
+  '';
+
+  mbedtlsTarball = prev.fetchurl {
+    url = "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2";
+    hash = "sha256-vFS4GOh/ScCzKB3YXSStrt4OY7ToIuP71JwAWji5WVs=";
+  };
+
+  jsonTarball = prev.fetchurl {
+    url = "https://codeload.github.com/nlohmann/json/tar.gz/refs/tags/v3.12.0";
+    hash = "sha256-S5LrDAbRBoP3RHzpQGy5fNS0U74Y1yeTIPey8CXBAYc=";
+  };
+
+  plistTarball = prev.fetchurl {
+    url = "https://codeload.github.com/libimobiledevice/libplist/tar.gz/refs/tags/2.7.0";
+    hash = "sha256-ZvoXopJwyyXOrxiUMOo4A3wGZlLCmJtY1+9hILGiCNM=";
+  };
+
   dataclassClick = pythonPackages.buildPythonPackage rec {
     pname = "dataclass-click";
     version = "1.0.4";
@@ -81,32 +100,46 @@ in
 {
   gamdl = pythonPackages.buildPythonApplication rec {
     pname = "gamdl";
-    version = "4.1.3";
+    version = "5.0";
     pyproject = true;
 
     src = prev.fetchPypi {
       inherit pname version;
-      hash = "sha256-N3jxX2f1BRPMMdUa+FMqDkz8jHyE+9ikPbSw+6rPzJo=";
+      hash = "sha256-/sbxv4zg+eWOhmCwT/Qwot7nhzfH0w0ER2o5p//D7xw=";
     };
 
     cargoRoot = "native";
     cargoDeps = prev.rustPlatform.fetchCargoVendor {
       inherit src;
       cargoRoot = "native";
-      hash = "sha256-yG0xCPOUG7OU2dLuq4P5r3nzPbonTIvgrOMFmEWYUyg=";
+      hash = "sha256-s4npQbPwJgCEbvv5VBugF1zjkg83PdehMt9fJglNf/U=";
     };
 
-    nativeBuildInputs = with prev.rustPlatform; [
-      cargoSetupHook
-      maturinBuildHook
-    ];
+    nativeBuildInputs =
+      with prev.rustPlatform;
+      [
+        cargoSetupHook
+        maturinBuildHook
+      ]
+      ++ [ cmakeBin ];
+
+    pythonRelaxDeps = [ "filelock" ];
+
+    postPatch = ''
+      substituteInPlace native/apple_auth/CMakeLists.txt \
+        --replace-fail 'URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2' 'URL file://${mbedtlsTarball}' \
+        --replace-fail 'URL https://codeload.github.com/nlohmann/json/tar.gz/refs/tags/v3.12.0' 'URL file://${jsonTarball}' \
+        --replace-fail 'URL https://codeload.github.com/libimobiledevice/libplist/tar.gz/refs/tags/2.7.0' 'URL file://${plistTarball}'
+    '';
 
     buildInputs = prev.lib.optionals prev.stdenv.hostPlatform.isDarwin [ prev.libiconv ];
 
     dependencies = with pythonPackages; [
       async-lru
       click
+      cryptography
       dataclassClick
+      filelock
       httpx
       httpx-retries
       m3u8
