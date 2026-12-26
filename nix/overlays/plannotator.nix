@@ -1,15 +1,15 @@
 final: prev:
 let
-  version = "0.29.46";
+  version = "0.29.56";
 
   assets = {
     aarch64-darwin = {
       name = "plannotator-darwin-arm64";
-      hash = "sha256-WnLmDau+uM9NQokeeR9X57aU62RBhK9r2Y1eRb+fYu4=";
+      hash = "sha256-owvYIa9eo5rIV9OA6b62DGDKD/Apf/shC6dharxwj2s=";
     };
     x86_64-linux = {
       name = "plannotator-linux-x64";
-      hash = "sha256-QrJ0d3uPTNqQI/47zkZ67+DP58hpgwDG+KRhFET4eSk=";
+      hash = "sha256-Z3wywvPC6P+FyRylZIlghO/tgb6z9P0uWeu0DXAHgLE=";
     };
   };
 

@@ -2,6 +2,10 @@ final: prev:
 let
   pythonPackages = prev.python313Packages;
 
+  cmakeBin = prev.writeShellScriptBin "cmake" ''
+    exec ${prev.cmake}/bin/cmake "$@"
+  '';
+
   dataclassClick = pythonPackages.buildPythonPackage rec {
     pname = "dataclass-click";
     version = "1.0.4";
@@ -81,32 +85,39 @@ in
 {
   gamdl = pythonPackages.buildPythonApplication rec {
     pname = "gamdl";
-    version = "4.1.3";
+    version = "5.0";
     pyproject = true;
 
     src = prev.fetchPypi {
       inherit pname version;
-      hash = "sha256-N3jxX2f1BRPMMdUa+FMqDkz8jHyE+9ikPbSw+6rPzJo=";
+      hash = "sha256-/sbxv4zg+eWOhmCwT/Qwot7nhzfH0w0ER2o5p//D7xw=";
     };
 
     cargoRoot = "native";
     cargoDeps = prev.rustPlatform.fetchCargoVendor {
       inherit src;
       cargoRoot = "native";
-      hash = "sha256-yG0xCPOUG7OU2dLuq4P5r3nzPbonTIvgrOMFmEWYUyg=";
+      hash = "sha256-s4npQbPwJgCEbvv5VBugF1zjkg83PdehMt9fJglNf/U=";
     };
 
-    nativeBuildInputs = with prev.rustPlatform; [
-      cargoSetupHook
-      maturinBuildHook
-    ];
+    nativeBuildInputs =
+      with prev.rustPlatform;
+      [
+        cargoSetupHook
+        maturinBuildHook
+      ]
+      ++ [ cmakeBin ];
+
+    pythonRelaxDeps = [ "filelock" ];
 
     buildInputs = prev.lib.optionals prev.stdenv.hostPlatform.isDarwin [ prev.libiconv ];
 
     dependencies = with pythonPackages; [
       async-lru
       click
+      cryptography
       dataclassClick
+      filelock
       httpx
       httpx-retries
       m3u8

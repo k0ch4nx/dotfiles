@@ -1,6 +1,6 @@
 final: prev:
 let
-  version = "0.21.0";
+  version = "0.24.3";
 in
 {
   omni = prev.stdenvNoCC.mkDerivation {
@@ -9,7 +9,7 @@ in
 
     src = prev.fetchurl {
       url = "https://github.com/hanxiao/omni-macos/releases/download/v${version}/Omni-${version}.dmg";
-      hash = "sha256-17WBw7f/kUPIXv0VbYDiyEbiePN1qcUNVVJAYX4Z9/M=";
+      hash = "sha256-GYUmy84Vw2ceVFwNUm+fncpZ5bRJt2Md6oR6oihB/Cw=";
     };
 
     nativeBuildInputs = [ prev._7zz ];
