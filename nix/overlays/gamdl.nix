@@ -36,7 +36,10 @@ let
       hash = "sha256-+UN+ZxHTXWh5nwhvGzOQkXfGNdSgNpdtRk3+vmAIx6s=";
     };
 
-    pythonRelaxDeps = [ "cryptography" ];
+    pythonRelaxDeps = [
+      "cryptography"
+      "pycryptodome"
+    ];
 
     propagatedBuildInputs =
       with pythonPackages;
