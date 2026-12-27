@@ -17,7 +17,7 @@
   "luvit-meta": { "branch": "main", "commit": "7edcd52ac6f2acc2f83f0cc27ac989a142408fbf" },
   "markview-smart-tables.nvim": { "branch": "main", "commit": "01134a5bf48f1b7abe27b26a6b89262685bb309f" },
   "markview.nvim": { "branch": "main", "commit": "ea8840695d53e939005e9e8579e63cafd3699b67" },
-  "md-render.nvim": { "branch": "main", "commit": "6ac73bad53b84395a706512fbdf88b3c38b05339" },
+  "md-render.nvim": { "branch": "main", "commit": "5b89894316cbc167886d22a2b1e526ff8ac29327" },
   "mini.cursorword": { "branch": "main", "commit": "fee9913b2a3c236704e1b53b54b0392e5769f20c" },
   "noice.nvim": { "branch": "main", "commit": "7bfd942445fb63089b59f97ca487d605e715f155" },
   "nui.nvim": { "branch": "main", "commit": "10fc361835c856ba4233ef5ea135b919bf3dce97" },
