@@ -13,7 +13,10 @@ let
     inherit systems;
 
     nixpkgs = {
-      config.allowUnfree = true;
+      config = {
+        allowUnfree = true;
+        permittedInsecurePackages = [ "pnpm-11.27.0" ];
+      };
       overlays = import ./nix/overlays;
     };
   };
