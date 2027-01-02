@@ -3,6 +3,7 @@
 {
   imports = [
     flake.modules.system-manager.docker
+    flake.modules.system-manager."login-defs"
     flake.modules.system-manager.nix-cache
     flake.modules.system-manager.pcscd
     flake.modules.system-manager.yubikey
